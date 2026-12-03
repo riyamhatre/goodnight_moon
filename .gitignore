@@ -10,3 +10,7 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Local case storage and eval outputs that shouldn't be committed
+data/
+.pytest_cache/
