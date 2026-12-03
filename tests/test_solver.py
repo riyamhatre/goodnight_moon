@@ -163,3 +163,32 @@ def test_holds_matches_ground_truth():
         assert dsl.holds(dsl.parse_and_resolve(text, u), gt), text
     for text in ['at("Pip", "Library", "10pm")', 'crime_weapon("candlestick")', 'had_access("Pippa", "cello")']:
         assert not dsl.holds(dsl.parse_and_resolve(text, u), gt), text
+
+
+# --- Solvability of the truth itself, design rules, hints -----------------------------------
+
+
+def test_innocent_who_fits_base_rules_makes_case_unsolvable():
+    gt = ski_lodge()
+    gt.weapon_access[0].people.append("Pippa")  # Pippa was in the Library at 10pm; now she can reach the cello
+    problems = validate_ground_truth(gt)
+    assert any("Pippa" in p and "no true clue can clear them" in p for p in problems)
+
+
+def test_design_problems():
+    from app.solver import design_problems
+    assert design_problems(ski_lodge()) == []  # Pip can reach the cello; Pippa visits the Library
+    gt = ski_lodge()
+    gt.weapon_access[0].people = ["Aunt Rosa"]
+    assert any("weapon access alone" in p for p in design_problems(gt))
+
+
+def test_hint_facts_are_true_and_clear_the_suspect():
+    from app.solver import crime_facts, hint_facts
+    gt = ski_lodge()
+    for s in ["Pip", "Pippa", "Chef Bruno"]:
+        hints = [h.split("  (")[0] for h in hint_facts(gt, s)]
+        assert hints, s
+        report = check_case(gt, clues(*crime_facts(gt), *hints))
+        assert not report.contradicted_clues
+        assert s not in report.possible_killers

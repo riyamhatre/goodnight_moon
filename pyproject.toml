@@ -7,6 +7,8 @@ dependencies = [
     "pydantic>=2.7",
     "z3-solver>=4.13",
     "python-dotenv>=1.0",
+    "openai-agents[litellm]>=0.22",
+    "google-auth>=2.63.2",
 ]
 
 [dependency-groups]

@@ -120,7 +120,69 @@ def validate_ground_truth(truth: GroundTruth, limits: dict = LIMITS) -> list[str
         if not truth.has_access(truth.killer, truth.weapon):
             problems.append(f"The killer {truth.killer} must have access to the weapon {truth.weapon}.")
 
+    # Solvable at all? An innocent who was at the crime scene at the crime time AND could reach the
+    # weapon fits the base rules exactly like the killer does, so no TRUE clue can ever clear them.
+    if not problems:
+        for s in innocents(truth):
+            if fits_base_rules(truth, s):
+                problems.append(
+                    f"{s} was also in {truth.crime_location} at {truth.crime_time} and could reach the "
+                    f"{truth.weapon}, so no true clue can clear them. Move them elsewhere at "
+                    f"{truth.crime_time} or take away their access to the {truth.weapon}."
+                )
+
     return problems
+
+
+def innocents(truth: GroundTruth) -> list[str]:
+    return [s for s in truth.suspect_names if not same(s, truth.killer)]
+
+
+def fits_base_rules(truth: GroundTruth, person: str) -> bool:
+    where = truth.location_of(person, truth.crime_time)
+    return where is not None and same(where, truth.crime_location) and truth.has_access(person, truth.weapon)
+
+
+def design_problems(truth: GroundTruth) -> list[str]:
+    """Softer rules that make a case interesting, so suspects are cleared by a MIX of location,
+    timing and weapon access rather than one kind of clue. Assumes validate_ground_truth passed.
+    The Architect is asked to fix these, but a case that only fails these can still be used."""
+    problems = []
+    others = innocents(truth)
+    if not any(truth.has_access(s, truth.weapon) for s in others):
+        problems.append(
+            f"Only the killer could reach the {truth.weapon}, so weapon access alone solves the case. "
+            f"Give at least one innocent access to it too (they'll be cleared by where they were)."
+        )
+    visited = [s for s in others if any(same(truth.location_of(s, t) or "", truth.crime_location) for t in truth.time_slots)]
+    if not visited:
+        problems.append(
+            f"No innocent is ever in {truth.crime_location}, so the timeline is too easy. Put at least one "
+            f"innocent there at some time slot (at a different time, or without access to the {truth.weapon})."
+        )
+    return problems
+
+
+def hint_facts(truth: GroundTruth, suspect: str) -> list[str]:
+    """True DSL facts that, together with the crime facts, would clear `suspect`.
+    Given to the Clue Writer when it can't eliminate someone; it still decides what to use."""
+    t, loc, weapon = truth.crime_time, truth.crime_location, truth.weapon
+    facts = []
+    where = truth.location_of(suspect, t)
+    if where and not same(where, loc):
+        facts.append(f'at("{suspect}", "{where}", "{t}")')
+        facts.append(f'not_at("{suspect}", "{loc}", "{t}")')
+        for other in truth.suspect_names:
+            if not same(other, suspect) and same(truth.location_of(other, t) or "", where):
+                facts.append(f'together("{suspect}", "{other}", "{t}")  (then place {other} too)')
+    if not truth.has_access(suspect, weapon):
+        facts.append(f'no_access("{suspect}", "{weapon}")')
+    return facts
+
+
+def crime_facts(truth: GroundTruth) -> list[str]:
+    return [f'crime_location("{truth.crime_location}")', f'crime_time("{truth.crime_time}")',
+            f'crime_weapon("{truth.weapon}")']
 
 
 # --------------------------------------------------------------------------------------------
