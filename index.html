@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Goodnight Moon</title>
+        <style>
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+            :root {
+                --ink: #e8e2d4;
+                --dim: #8a8478;
+                --line: #2c2a33;
+                --card: #15141b;
+                --candle: #e0b354;
+                --blood: #b3413b;
+                --good: #7fa77a;
+            }
+            body {
+                font-family: Georgia, "Times New Roman", serif;
+                background: #0c0b10;
+                color: var(--ink);
+                padding: 2rem;
+                line-height: 1.6;
+            }
+            /* The context panel shows the Clue Writer's prompt, which holds the answer: hidden until asked */
+            body:not(.show-minds) {
+                margin-right: 0;
+            }
+            body:not(.show-minds) #context-panel {
+                display: none;
+            }
+            main {
+                max-width: 820px;
+                margin: 0 auto;
+                display: flex;
+                flex-direction: column;
+                gap: 1.5rem;
+            }
+            header h1 {
+                font-size: 2.2rem;
+                font-weight: normal;
+                letter-spacing: 0.04em;
+            }
+            header p {
+                color: var(--dim);
+                font-style: italic;
+            }
+            section {
+                background: var(--card);
+                border: 1px solid var(--line);
+                border-radius: 6px;
+                padding: 1.25rem 1.5rem;
+            }
+            h2 {
+                font-family: system-ui, sans-serif;
+                font-size: 0.72rem;
+                text-transform: uppercase;
+                letter-spacing: 0.12em;
+                color: var(--dim);
+                font-weight: 500;
+                margin: 0 0 0.8rem;
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                gap: 1rem;
+            }
+            * + h2 {
+                margin-top: 1.4rem;
+            }
+            h3 {
+                font-size: 1.5rem;
+                font-weight: normal;
+                color: var(--candle);
+            }
+            label {
+                display: block;
+                font-family: system-ui, sans-serif;
+                font-size: 0.75rem;
+                color: var(--dim);
+            }
+            label + label,
+            label + .row {
+                margin-top: 1rem;
+            }
+            input,
+            select,
+            textarea {
+                width: 100%;
+                margin-top: 0.3rem;
+                padding: 0.55rem 0;
+                background: transparent;
+                color: var(--ink);
+                border: none;
+                border-bottom: 1px solid var(--line);
+                font: inherit;
+                font-size: 1rem;
+                outline: none;
+            }
+            textarea {
+                resize: vertical;
+                min-height: 3.5rem;
+            }
+            select option {
+                background: var(--card);
+            }
+            input:focus,
+            select:focus,
+            textarea:focus {
+                border-bottom-color: var(--candle);
+            }
+            .row {
+                display: flex;
+                gap: 1.5rem;
+                align-items: flex-end;
+            }
+            .row label {
+                flex: 1;
+            }
+            button {
+                padding: 0.7rem 1.4rem;
+                background: var(--candle);
+                color: #1a1408;
+                border: none;
+                border-radius: 4px;
+                font-family: system-ui, sans-serif;
+                font-size: 0.75rem;
+                text-transform: uppercase;
+                letter-spacing: 0.08em;
+                cursor: pointer;
+                white-space: nowrap;
+            }
+            button:disabled {
+                opacity: 0.3;
+                cursor: default;
+            }
+            button.ghost {
+                background: transparent;
+                color: var(--dim);
+                border: 1px solid var(--line);
+            }
+            #activity {
+                list-style: none;
+                font-family: ui-monospace, monospace;
+                font-size: 0.8rem;
+                line-height: 1.7;
+                max-height: 14rem;
+                overflow-y: auto;
+            }
+            .agent {
+                color: var(--candle);
+            }
+            .error {
+                color: var(--blood);
+            }
+            #status {
+                text-transform: none;
+                letter-spacing: 0;
+            }
+            .empty {
+                color: var(--dim);
+                font-style: italic;
+            }
+            .hidden {
+                display: none !important;
+            }
+            .meta {
+                color: var(--dim);
+                font-style: italic;
+            }
+            .fact {
+                border-left: 2px solid var(--blood);
+                padding-left: 0.8rem;
+                margin: 1rem 0;
+            }
+            .suspects {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 0.8rem;
+                margin-bottom: 0.5rem;
+            }
+            .suspect {
+                border: 1px solid var(--line);
+                border-radius: 4px;
+                padding: 0.7rem 0.9rem;
+                font-size: 0.92rem;
+            }
+            .suspect b {
+                color: var(--candle);
+                font-weight: normal;
+                font-size: 1.05rem;
+            }
+            ol.clues {
+                padding-left: 1.4rem;
+            }
+            ol.clues li {
+                margin-bottom: 0.5rem;
+            }
+            .badge {
+                font-family: system-ui, sans-serif;
+                font-size: 0.7rem;
+                text-transform: uppercase;
+                letter-spacing: 0.1em;
+                padding: 0.2rem 0.6rem;
+                border-radius: 999px;
+                border: 1px solid var(--candle);
+                color: var(--candle);
+            }
+            .badge.bad {
+                border-color: var(--blood);
+                color: var(--blood);
+            }
+            table {
+                border-collapse: collapse;
+                font-family: system-ui, sans-serif;
+                font-size: 0.78rem;
+                width: 100%;
+            }
+            th,
+            td {
+                border: 1px solid var(--line);
+                padding: 0.35rem 0.45rem;
+                text-align: center;
+            }
+            th {
+                color: var(--dim);
+                font-weight: 500;
+            }
+            th.name {
+                text-align: left;
+                color: var(--ink);
+                white-space: nowrap;
+            }
+            .split {
+                border-left: 2px solid var(--dim);
+            }
+            td.cell {
+                cursor: pointer;
+                user-select: none;
+                min-width: 2rem;
+                height: 2rem;
+                font-size: 1rem;
+            }
+            td.no {
+                color: var(--blood);
+            }
+            td.yes {
+                color: var(--good);
+            }
+            td.murder {
+                color: var(--blood);
+                border: 2px solid var(--blood);
+            }
+            .scroll {
+                overflow-x: auto;
+            }
+            #accuse-buttons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.6rem;
+                margin-top: 1rem;
+            }
+            #verdict {
+                font-size: 1.4rem;
+                margin-bottom: 0.6rem;
+            }
+            #verdict.right {
+                color: var(--good);
+            }
+            #verdict.wrong {
+                color: var(--blood);
+            }
+            .detective {
+                border-top: 1px solid var(--line);
+                padding: 0.7rem 0;
+                font-size: 0.92rem;
+            }
+            .detective .who {
+                font-family: system-ui, sans-serif;
+                font-size: 0.75rem;
+                color: var(--dim);
+                text-transform: uppercase;
+                letter-spacing: 0.08em;
+            }
+            .detective p {
+                margin-top: 0.4rem;
+            }
+            .right {
+                color: var(--good);
+            }
+            .wrong {
+                color: var(--blood);
+            }
+            details {
+                margin-top: 0.3rem;
+                color: var(--dim);
+                font-size: 0.85rem;
+            }
+            summary {
+                cursor: pointer;
+                font-family: system-ui, sans-serif;
+                font-size: 0.75rem;
+            }
+            details pre {
+                white-space: pre-wrap;
+                font-family: inherit;
+                margin-top: 0.3rem;
+            }
+            ul.plain {
+                padding-left: 1.2rem;
+            }
+            .actions {
+                display: flex;
+                gap: 0.8rem;
+                margin-top: 1rem;
+                flex-wrap: wrap;
+            }
+            #link-row {
+                display: flex;
+                gap: 0.8rem;
+                align-items: flex-end;
+                margin-top: 1rem;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <h1>Goodnight Moon</h1>
+                <p>Four guests. One body. Every case is proven solvable before your friends see it.</p>
+            </header>
+
+            <!-- Host: plan a case -->
+            <section id="plan" class="hidden">
+                <h2>Plan a murder <button id="minds" class="ghost" type="button">Show the agents' minds (spoilers)</button></h2>
+                <form id="task">
+                    <label>Setting
+                        <input id="theme" value="Valentine's Day at a snowed-in ski lodge" maxlength="200" autocomplete="off" />
+                    </label>
+                    <label>Must include (up to 5, separated by commas)
+                        <input id="elements" value="a cello, twins, Aunt Rosa" maxlength="220" autocomplete="off" />
+                    </label>
+                    <div class="row">
+                        <label>Difficulty
+                            <select id="difficulty">
+                                <option value="easy">Easy</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="hard">Hard</option>
+                            </select>
+                        </label>
+                        <button id="run" type="submit">Write the case</button>
+                    </div>
+                </form>
+            </section>
+
+            <section id="activity-box" class="hidden">
+                <h2>Activity <span id="status"></span></h2>
+                <ol id="activity"><li class="empty">Each agent's steps appear here.</li></ol>
+            </section>
+
+            <!-- Both: the case file -->
+            <section id="case" class="hidden">
+                <h2>Case file <span id="for-host" class="hidden">what your guests will see</span></h2>
+                <h3 id="title"></h3>
+                <p id="setting" class="meta"></p>
+                <p id="intro" style="margin-top: 0.8rem"></p>
+                <div class="fact">
+                    <p id="victim"></p>
+                    <p id="scene"></p>
+                    <p id="rule" class="meta"></p>
+                </div>
+                <div id="suspects" class="suspects"></div>
+                <h2>Clues</h2>
+                <ol id="clues" class="clues"></ol>
+            </section>
+
+            <!-- Guest: notes and accusation -->
+            <section id="notes" class="hidden">
+                <h2>Your notes <span>click a square: ✗ ruled out, ✓ confirmed</span></h2>
+                <div class="scroll"><table id="grid"></table></div>
+            </section>
+
+            <section id="accuse" class="hidden">
+                <h2>Accuse</h2>
+                <label>When did it happen?
+                    <select id="accuse-hour"></select>
+                </label>
+                <div id="accuse-buttons"></div>
+            </section>
+
+            <!-- Both: the solution. The host sees it in the preview; guests after they accuse. -->
+            <section id="solution" class="hidden">
+                <h2><span id="solution-title">The truth</span> <span id="measured"></span></h2>
+                <p id="verdict" class="hidden"></p>
+                <p id="answer"></p>
+                <p id="how" style="margin-top: 0.6rem"></p>
+                <h2>Where everyone was</h2>
+                <div class="scroll"><table id="timeline"></table></div>
+                <h2>What they were hiding</h2>
+                <ul id="secrets" class="plain"></ul>
+                <h2>How the AI detectives did</h2>
+                <div id="detectives"></div>
+                <div id="rounds-box" class="hidden">
+                    <h2>Would guests guess from the story alone?</h2>
+                    <p id="gut"></p>
+                    <h2>How the clues were checked</h2>
+                    <ul id="rounds" class="plain"></ul>
+                    <h2>What it cost <span id="cost-total"></span></h2>
+                    <div class="scroll"><table id="usage"></table></div>
+                    <p id="timings" class="meta" style="margin-top: 0.6rem"></p>
+                </div>
+            </section>
+
+            <!-- Host: approve, or ask for changes -->
+            <section id="host" class="hidden">
+                <h2>Your call</h2>
+                <p class="meta">Guests can't open this case until you approve it.</p>
+                <div class="actions">
+                    <button id="approve" type="button">Approve and get the guest link</button>
+                </div>
+                <div id="link-row" class="hidden">
+                    <label style="flex: 1">Send this to your guests
+                        <input id="link" readonly />
+                    </label>
+                    <button id="copy" class="ghost" type="button">Copy</button>
+                </div>
+                <label style="margin-top: 1.5rem">Or ask for changes
+                    <textarea id="notes-text" maxlength="300" placeholder="e.g. Swap the ski instructor for a ghost hunter, and make the tone campier."></textarea>
+                </label>
+                <div class="actions">
+                    <button id="revise" class="ghost" type="button">Revise the case</button>
+                </div>
+            </section>
+        </main>
+
+        <script src="/context-panel.js"></script>
+        <script>
+            const $ = (id) => document.getElementById(id);
+            const el = (tag, text, cls) => {
+                const node = document.createElement(tag);
+                if (text !== undefined) node.textContent = text; // model text: never innerHTML
+                if (cls) node.className = cls;
+                return node;
+            };
+            const show = (...ids) => ids.forEach((id) => $(id).classList.remove("hidden"));
+            const hide = (...ids) => ids.forEach((id) => $(id).classList.add("hidden"));
+
+            const caseId = new URLSearchParams(location.search).get("case"); // set: a guest opened a shared link
+            let source = null;
+            let runId = null;
+            let current = null; // the case on screen
+
+            // --- The case file, for both modes ---
+
+            function renderCase(c) {
+                current = c;
+                $("title").textContent = c.title;
+                $("setting").textContent = c.setting;
+                $("intro").textContent = c.intro;
+                $("victim").textContent = "The victim: " + c.victim;
+                $("scene").textContent = `Found in the ${c.crime_room}: ${c.method}. It happened at ${c.hours.slice(0, -1).join(", ")} or ${c.hours.at(-1)}.`;
+                $("rule").textContent = c.rules;
+                $("suspects").replaceChildren(
+                    ...c.suspects.map((s) => {
+                        const card = el("div", undefined, "suspect");
+                        card.append(el("b", s.name), el("div", s.description), el("div", "Motive: " + s.motive, "meta"));
+                        return card;
+                    }),
+                );
+                $("clues").replaceChildren(...c.clues.map((t) => el("li", t)));
+                show("case");
+            }
+
+            // --- The solution, for the host's preview and the guests' reveal ---
+
+            function renderSolution(s, forHost) {
+                const c = current;
+                $("solution-title").textContent = forHost ? "The truth (only you see this)" : "The truth";
+                const unsolved = s.measured === "unsolved";
+                $("measured").replaceChildren(el("span", "measured: " + s.measured, unsolved ? "badge bad" : "badge"));
+                $("answer").replaceChildren(el("b", s.killer), ` did it, in the ${c.crime_room}, at ${s.murder_hour}.`);
+                $("how").textContent = s.how_it_happened;
+
+                const head = el("tr");
+                head.append(el("th"), ...c.hours.map((h) => el("th", h)));
+                const rows = s.timeline.map((t) => {
+                    const tr = el("tr");
+                    tr.append(el("th", t.suspect, "name"));
+                    t.places.forEach((p, h) => {
+                        const murder = t.suspect === s.killer && c.hours[h] === s.murder_hour;
+                        tr.append(el("td", p, murder ? "murder" : ""));
+                    });
+                    return tr;
+                });
+                $("timeline").replaceChildren(head, ...rows);
+                $("secrets").replaceChildren(...s.secrets.map((x) => el("li", `${x.suspect}: ${x.secret}`)));
+
+                $("detectives").replaceChildren(
+                    ...(unsolved ? [el("p", "No detective solved it. The logic is sound, but the clues may be too hard to read: consider revising.", "wrong")] : []),
+                    ...s.summary.map((sum) => {
+                        const box = el("div", undefined, "detective");
+                        box.append(el("div", `${sum.effort} effort: right ${sum.right} of ${sum.k} · pass@1 ${sum["pass@1"].toFixed(2)} · pass@k ${sum["pass@k"] ? "yes" : "no"} · pass^k ${sum["pass^k"] ? "yes" : "no"}`, "who"));
+                        for (const d of s.detectives.filter((d) => d.effort === sum.effort)) {
+                            const line = el("p");
+                            const answer = d.culprit ? `${d.culprit} at ${d.hour}` : "no answer";
+                            const clue = d.key_clue ? ` (key clue: ${d.key_clue})` : "";
+                            line.append(el("span", (d.correct ? "✓ " : "✗ ") + answer + clue + ". ", d.correct ? "right" : "wrong"), d.reasoning);
+                            box.append(line);
+                            if (d.thoughts) {
+                                const more = el("details");
+                                more.append(el("summary", "its reasoning summary"), el("pre", d.thoughts));
+                                box.append(more);
+                            }
+                        }
+                        return box;
+                    }),
+                );
+
+                if (forHost) renderBehindTheScenes(s);
+                show("solution");
+            }
+
+            // --- Host only: how the case was made, and what it cost ---
+
+            function renderBehindTheScenes(s) {
+                // Mark the clues the safety net wrote
+                [...$("clues").children].forEach((li, i) => {
+                    if (s.auto_clues.includes(i + 1)) li.append(el("span", "  (added by the checker)", "meta"));
+                });
+
+                if (s.gut.odds) {
+                    const odds = s.gut.odds.map((o) => `${o.suspect} ${o.percent}%`).join(" · ");
+                    const verdict = s.gut.flagged ? "The first draft made the killer too obvious, so the Case Architect rebalanced the motives. " : "";
+                    $("gut").replaceChildren(el("span", verdict), el("span", odds, "meta"));
+                } else {
+                    $("gut").replaceChildren(el("span", "Skipped to save time.", "meta"));
+                }
+
+                const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+                $("rounds").replaceChildren(
+                    ...s.rounds.map((r) => {
+                        let text = `Round ${r.round}: ${plural(r.clues, "clue")}, ` + (r.problems.length ? plural(r.problems.length, "problem") : "accepted");
+                        if (r.safety_net !== undefined) text = `Safety net: kept the good clues and added ${plural(r.safety_net, "plain clue")}, so exactly one answer fits`;
+                        if (r.retry) text += " (a retry after no detective solved it)";
+                        const li = el("li", text);
+                        if (r.problems.length) {
+                            const more = el("details");
+                            more.append(el("summary", "what was wrong"), el("pre", r.problems.join("\n")));
+                            li.append(more);
+                        }
+                        return li;
+                    }),
+                    ...(s.polished ? [el("li", "Stuck detectives: " + s.polished, "meta")] : []),
+                );
+
+                const u = s.usage;
+                const head = el("tr");
+                head.append(...["Agent", "Model", "Calls", "Input", "Output", "Reasoning", "Cost"].map((h) => el("th", h)));
+                const fmt = (n) => n.toLocaleString();
+                const rows = u.rows.map((r) => {
+                    const tr = el("tr");
+                    tr.append(el("th", r.agent, "name"), el("td", r.model.split("/").at(-1)), el("td", r.requests), el("td", fmt(r.input)), el("td", fmt(r.output)), el("td", fmt(r.reasoning)), el("td", "$" + r.cost.toFixed(4)));
+                    return tr;
+                });
+                $("usage").replaceChildren(head, ...rows);
+                $("cost-total").textContent = `$${u.cost.toFixed(3)} · ${fmt(u.input)} in, ${fmt(u.output)} out`;
+                $("timings").textContent = `Took ${u.seconds}s: ` + u.timings.map(([name, secs]) => `${name} ${secs}s`).join(", ");
+                show("rounds-box");
+            }
+
+            // --- Host mode ---
+
+            function addActivity(agent, text, cls = "") {
+                const li = el("li", undefined, cls);
+                if (agent) li.appendChild(el("span", agent + " ", "agent"));
+                li.append(text);
+                $("activity").appendChild(li);
+                $("activity").scrollTop = $("activity").scrollHeight;
+            }
+
+            function setBusy(busy) {
+                for (const id of ["run", "approve", "revise"]) $(id).disabled = busy;
+            }
+
+            function startRun(params) {
+                if (source) source.close();
+                $("activity").replaceChildren();
+                hide("case", "solution", "host", "link-row", "rounds-box");
+                show("activity-box");
+                $("status").textContent = "running";
+                setBusy(true);
+                resetContext();
+
+                source = new EventSource("/run?" + params);
+                source.onmessage = (msg) => {
+                    const event = JSON.parse(msg.data);
+                    if (event.type === "start") runId = event.run_id;
+                    else if (event.type === "context") showContext(runId);
+                    else if (event.type === "activity") addActivity(event.agent, event.text);
+                    else if (event.type === "done") {
+                        renderCase(event.case);
+                        renderSolution(event.solution, true);
+                        $("notes-text").value = "";
+                        show("host", "for-host");
+                        finish("ready for your review");
+                    } else if (event.type === "error") {
+                        addActivity("", event.message, "error");
+                        finish("failed");
+                    }
+                };
+                source.onerror = () => {
+                    addActivity("", "Lost the connection to the server.", "error");
+                    finish("failed");
+                };
+            }
+
+            function finish(message) {
+                $("status").textContent = message;
+                setBusy(false);
+                source.close();
+            }
+
+            function hostMode() {
+                show("plan");
+                $("minds").addEventListener("click", () => {
+                    const on = document.body.classList.toggle("show-minds");
+                    $("minds").textContent = on ? "Hide the agents' minds" : "Show the agents' minds (spoilers)";
+                });
+                $("task").addEventListener("submit", (e) => {
+                    e.preventDefault();
+                    startRun(new URLSearchParams({ theme: $("theme").value.trim(), elements: $("elements").value.trim(), difficulty: $("difficulty").value }));
+                });
+                $("revise").addEventListener("click", () => {
+                    startRun(new URLSearchParams({ revise: runId, notes: $("notes-text").value.trim() }));
+                });
+                $("approve").addEventListener("click", async () => {
+                    const res = await fetch("/approve?" + new URLSearchParams({ run_id: runId }), { method: "POST" });
+                    if (!res.ok) return addActivity("", "Couldn't approve: " + (await res.text()), "error");
+                    const { guest_id } = await res.json();
+                    $("link").value = `${location.origin}/?case=${guest_id}`;
+                    show("link-row");
+                });
+                $("copy").addEventListener("click", () => {
+                    navigator.clipboard.writeText($("link").value);
+                    $("copy").textContent = "Copied";
+                });
+            }
+
+            // --- Guest mode ---
+
+            function buildGrid(c) {
+                const top = el("tr");
+                top.append(el("th"));
+                c.hours.forEach((h) => {
+                    const th = el("th", h, "split");
+                    th.colSpan = c.places.length;
+                    top.append(th);
+                });
+                const sub = el("tr");
+                sub.append(el("th"));
+                c.hours.forEach(() => c.places.forEach((p, i) => sub.append(el("th", p, i === 0 ? "split" : ""))));
+                const rows = c.suspects.map((s) => {
+                    const tr = el("tr");
+                    tr.append(el("th", s.name, "name"));
+                    c.hours.forEach(() =>
+                        c.places.forEach((_, i) => {
+                            const td = el("td", "", "cell" + (i === 0 ? " split" : ""));
+                            td.addEventListener("click", () => {
+                                const next = { "": "✗", "✗": "✓", "✓": "" }[td.textContent];
+                                td.textContent = next;
+                                td.classList.toggle("no", next === "✗");
+                                td.classList.toggle("yes", next === "✓");
+                            });
+                            tr.append(td);
+                        }),
+                    );
+                    return tr;
+                });
+                $("grid").replaceChildren(top, sub, ...rows);
+            }
+
+            async function accuse(name) {
+                document.querySelectorAll("#accuse-buttons button").forEach((b) => (b.disabled = true));
+                const hour = $("accuse-hour").value;
+                const res = await fetch("/accuse?" + new URLSearchParams({ id: caseId, suspect: name, hour }));
+                const r = await res.json();
+                const verdict =
+                    r.who && r.when ? `Yes. ${r.killer}, at ${r.murder_hour}.`
+                    : r.who ? `Right killer, wrong hour: it was ${r.murder_hour}.`
+                    : `No. You accused ${name} at ${hour}.`;
+                $("verdict").textContent = verdict;
+                $("verdict").className = r.who && r.when ? "right" : "wrong";
+                renderSolution(r, false);
+                $("solution").scrollIntoView({ behavior: "smooth" });
+            }
+
+            async function guestMode() {
+                const res = await fetch("/case?" + new URLSearchParams({ id: caseId }));
+                if (!res.ok) {
+                    const box = $("case");
+                    box.replaceChildren(el("p", "This case doesn't exist, or the host hasn't approved it yet.", "empty"));
+                    return show("case");
+                }
+                const c = await res.json();
+                renderCase(c);
+                buildGrid(c);
+                $("accuse-hour").replaceChildren(...c.hours.map((h) => el("option", h)));
+                $("accuse-buttons").replaceChildren(
+                    ...c.suspects.map((s) => {
+                        const b = el("button", "Accuse " + s.name);
+                        b.addEventListener("click", () => accuse(s.name));
+                        return b;
+                    }),
+                );
+                show("notes", "accuse");
+            }
+
+            if (caseId) guestMode();
+            else hostMode();
+        </script>
+    </body>
+</html>
