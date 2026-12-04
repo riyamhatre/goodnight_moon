@@ -1,16 +1,28 @@
 import asyncio
 import json
 import os
+import random
 import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import uvicorn
-from agents import Agent, ModelSettings, Runner, set_tracing_disabled
+from agents import (
+    Agent,
+    GuardrailFunctionOutput,
+    ItemHelpers,
+    ModelSettings,
+    OutputGuardrailTripwireTriggered,
+    RunContextWrapper,
+    Runner,
+    output_guardrail,
+    set_tracing_disabled,
+)
 from agents.extensions.models.litellm_model import LitellmModel
 from agents.items import ReasoningItem
 from dotenv import load_dotenv
+from litellm.exceptions import InternalServerError, RateLimitError, ServiceUnavailableError
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from openai.types.shared import Reasoning
@@ -33,6 +45,9 @@ MAIN_MODEL = os.environ.get("MAIN_MODEL", "vertex_ai/gemini-3.5-flash")
 # The Clue Reader and the Gut Check run on a different, smaller model, so they don't share the
 # Clue Writer's blind spots: a clue the smaller model can't read reliably is too vague for guests.
 SECOND_MODEL = os.environ.get("SECOND_MODEL", "vertex_ai/gemini-3.5-flash-lite")
+# The detectives measure difficulty, so they should find hard cases hard. Gemini Flash solves every
+# case, even at low effort; the smaller model, at three efforts, tells the levels apart.
+DETECTIVE_MODEL = os.environ.get("DETECTIVE_MODEL", SECOND_MODEL)
 # One model call may take this long. The whole run has its own budget, below.
 SETTINGS = ModelSettings(extra_args={"vertex_location": "global", "timeout": 60, "num_retries": 1})
 
@@ -65,6 +80,7 @@ MAX_CASE_TRIES = 3  # Case Architect: tries at a consistent case, including one 
 MAX_ROUNDS = 3  # Clue Writer: tries to pass the checker and the reader, before the safety net
 EFFORTS = ["low", "medium", "high"]  # one detective per reasoning effort
 ATTEMPTS = 2  # k: each detective works the case this many times, independently
+AT_ONCE = 3  # detectives working at the same moment: six at once trips Gemini's rate limit
 OBVIOUS = 40  # the Gut Check flags a killer it gives at least this % and ranks first
 DIFFICULTIES = ("easy", "medium", "hard")
 DEFAULT_THEME = "Valentine's Day at a snowed-in ski lodge"
@@ -119,8 +135,26 @@ class GameHooks(PanelHooks):
         self.activity(agent.name, "finished")
 
 
+# Gemini says "busy" (429 rate limit, 503) when many calls land at once, e.g. the six detectives.
+# Wait and try again, a little longer each time, while the run's budget allows.
+BUSY = (RateLimitError, ServiceUnavailableError, InternalServerError)
+BUSY_WAITS = (3, 6, 12, 20)
+
+
 async def run_agent(game: Game, agent: Agent, prompt, model: str, limit: float = CALL_LIMIT):
-    """Run one agent inside the time budget, and count its tokens."""
+    """Run one agent inside the time budget, count its tokens, and retry when Gemini is busy."""
+    for wait in BUSY_WAITS + (None,):
+        try:
+            return await _run_once(game, agent, prompt, model, limit)
+        except BUSY as e:
+            wait = wait and wait * random.uniform(0.8, 1.3)  # jitter: parallel callers don't retry in lockstep
+            if wait is None or game.remaining() < wait + 15:
+                raise OutOfTime(f"Gemini stayed busy for {agent.name} ({type(e).__name__})") from e
+            game.hooks.activity(agent.name, f"Gemini is busy, trying again in {wait:.0f}s")
+            await asyncio.sleep(wait)
+
+
+async def _run_once(game: Game, agent: Agent, prompt, model: str, limit: float):
     timeout = min(limit, game.remaining())
     if timeout < 5:
         raise OutOfTime(f"no time left for {agent.name}")
@@ -130,6 +164,10 @@ async def run_agent(game: Game, agent: Agent, prompt, model: str, limit: float =
         )
     except asyncio.TimeoutError:
         raise OutOfTime(f"{agent.name} took longer than {timeout:.0f}s")
+    except OutputGuardrailTripwireTriggered as e:
+        if e.run_data:  # a rejected answer still cost tokens
+            count(game, agent.name.split(" #")[0], model, e.run_data)
+        raise
     count(game, agent.name.split(" #")[0], model, result)
     return result
 
@@ -152,14 +190,25 @@ def count(game: Game, role: str, model: str, result) -> None:
 
 # --- 1. The Case Architect: the story and the truth ---
 
-architect = Agent(
-    name="Case Architect",
-    instructions=f"""\
+
+@output_guardrail(name="Follows the rules")
+async def follows_the_rules(ctx: RunContextWrapper[Game], agent: Agent, bp: Blueprint) -> GuardrailFunctionOutput:
+    """Output guardrail: the Architect's truth must follow the game's rules and include every
+    must-include element. Plain code, no model. A tripped wire sends the problems back."""
+    problems = mystery.check_blueprint(bp, ctx.context.elements, ctx.context.difficulty)
+    return GuardrailFunctionOutput(output_info=problems, tripwire_triggered=bool(problems))
+
+def architect_instructions(ctx: RunContextWrapper[Game], agent: Agent) -> str:
+    """Dynamic instructions: the number of suspects depends on the difficulty the host picked."""
+    n = mystery.LEVELS[ctx.context.difficulty]["suspects"]
+    return f"""\
 You design a murder mystery for a party host to play with friends. You write the case the guests
 see, and the truth only the host sees.
 
-The case: exactly {mystery.SUSPECTS} suspects, {mystery.PLACES} places and {mystery.HOURS} consecutive hours.
-Give suspects names that are easy to tell apart. Every suspect gets a believable motive and a
+The case: exactly {n} suspects, {mystery.PLACES} places and {mystery.HOURS} consecutive hours.
+The victim is always a person named Moon (a first name, last name or nickname, e.g. "Luna
+Moon", "Moon Castellane", "old Mr. Moon"): the game is called Goodnight Moon. No suspect is named
+Moon. Give suspects names that are easy to tell apart. Every suspect gets a believable motive and a
 secret: something embarrassing they're hiding that isn't the murder. Atmospheric and a little
 eerie, but no gore.
 
@@ -176,10 +225,16 @@ motive: give at least two others motives that are just as strong.
 
 The host may name things the case must include. Use each one somewhere in the case: a suspect, a
 place, the weapon, or the story. If one is a twin, the twin is a character like any other: never
-use mistaken identity.""",
+use mistaken identity."""
+
+
+architect = Agent(
+    name="Case Architect",
+    instructions=architect_instructions,
     model=LitellmModel(model=MAIN_MODEL, api_key="unused"),
     model_settings=SETTINGS,
     output_type=Blueprint,
+    output_guardrails=[follows_the_rules],
 )
 
 
@@ -239,15 +294,20 @@ will check that.
 
 Rules a checker enforces:
 - Every clue is true.
-- {mystery.MIN_CLUES} to {mystery.MAX_CLUES} clues.
+- As many clues and red herrings as the difficulty asks for (you'll be told).
 - Together, the clues rule out every (killer, murder hour) pair but the true one.
-- No clue decides the case on its own. On hard, no two clues do either.
+- On medium, no clue decides the case on its own. On hard, no two clues do either.
+
+Red herrings: a red herring is a true clue that makes an innocent suspect look guilty. It puts them
+in the crime room or the weapon source at some hour (kind at, visited or at_either), so guests
+suspect them, but it proves nothing. Mark it herring=true. Never about the killer. Write it like
+any other clue: the text must not hint that it's a red herring.
 
 Remember the weapon rule: a suspect who never visited the weapon source before the murder can't
 be the killer. That makes never_at, visited and stayed powerful.
 
 Difficulty:
-- easy: mostly at/not_at about the crime room, and plain murder-time clues.
+- easy: mostly at/not_at about the crime room, and plain murder-time clues. No red herrings needed.
 - medium: a mix. Some suspects can only be cleared by combining two clues.
 - hard: mostly together/apart/alone/stayed/moved and inferences in the prose. Clearing a suspect,
   or pinning the hour, takes chaining several clues.""",
@@ -289,7 +349,7 @@ detective = Agent(
 You're a detective. Solve the case using only the case file's rules and clues: motives are not
 evidence. Work out who did it and when, by elimination. Spell the name and hour exactly as the
 case file does.""",
-    model=LitellmModel(model=MAIN_MODEL, api_key="unused"),
+    model=LitellmModel(model=DETECTIVE_MODEL, api_key="unused"),
     model_settings=SETTINGS,
     output_type=Accusation,
 )
@@ -356,19 +416,28 @@ async def design_case(game: Game, previous: Blueprint | None, notes: str) -> Blu
             f"Change what the host asked for and keep the rest.\n\n{previous.model_dump_json(indent=2)}"
         )
     usable: Blueprint | None = None  # the last case that followed the rules, before a gut-check fix
+    stopped = ""  # why the Architect stopped early, if it did
     fixed_once = False
     for _ in range(MAX_CASE_TRIES):
         if usable and game.remaining() < DETECTIVE_RESERVE + 60:
             break  # a usable case now beats a better one with no time left for clues
         try:
             result = await run_agent(game, architect, prompt, MAIN_MODEL, limit=60)
-        except OutOfTime:
+            history = result.to_input_list()
+            problems: list[str] = []
+        except OutOfTime as e:
+            stopped = str(e)
             break
-        bp: Blueprint = result.final_output
-        problems = mystery.check_blueprint(bp, game.elements)
-        if problems:
-            game.hooks.activity("Checker", f"case rejected: {'; '.join(problems)}")
-        else:
+        except OutputGuardrailTripwireTriggered as e:  # the guardrail rejected the truth
+            problems = e.guardrail_result.output.output_info
+            game.hooks.activity("Guardrail", f"case rejected: {'; '.join(problems)}")
+            history = (
+                ItemHelpers.input_to_new_input_list(e.run_data.input) + [i.to_input_item() for i in e.run_data.new_items]
+                if e.run_data
+                else ItemHelpers.input_to_new_input_list(prompt)
+            )
+        if not problems:
+            bp: Blueprint = result.final_output
             usable = bp
             # Skip the gut check if we already fixed once, or time is short: clues and detectives come first
             if fixed_once or game.remaining() < 2 * DETECTIVE_RESERVE:
@@ -377,11 +446,13 @@ async def design_case(game: Game, previous: Blueprint | None, notes: str) -> Blu
             if not problems:
                 break
             fixed_once = True
-        prompt = result.to_input_list() + [
+        prompt = history + [
             {"role": "user", "content": "Fix these problems and send the whole case again:\n- " + "\n- ".join(problems)}
         ]
     game.stage("case", since)
     if usable is None:
+        if stopped:
+            raise RuntimeError(f"The Case Architect couldn't finish: {stopped}. Try again in a minute.")
         raise RuntimeError("The Case Architect couldn't write a case that follows the rules. Try again, or a simpler setting.")
     return usable
 
@@ -411,6 +482,12 @@ def game_killer(bp: Blueprint) -> str:
     return bp.truth.killer.strip()
 
 
+def level_brief(difficulty: str) -> str:
+    level = mystery.LEVELS[difficulty]
+    lo, hi = level["clues"]
+    return f"Write {lo} to {hi} clues, including at least {level['herrings']} red herrings."
+
+
 async def write_clues(game: Game) -> list[Clue]:
     """The generator/critic loop. The Clue Writer drafts. The checker proves (or disproves) that
     exactly one answer fits. The Clue Reader, on a different model and seeing only the prose, says
@@ -423,7 +500,7 @@ async def write_clues(game: Game) -> list[Clue]:
         f"{bp.case.model_dump_json(indent=2)}\n\nRules the guests know: {mystery.rules(bp.case)}\n\n"
         f"The truth (secret):\n{secret}\n"
         f"The killer: {game.killer}, at {game.murder_hour}.\n\n"
-        f"Difficulty: {game.difficulty}"
+        f"Difficulty: {game.difficulty}. {level_brief(game.difficulty)}"
     )
     last: list[Clue] = []
     last_misread: set[int] = set()
@@ -497,11 +574,11 @@ async def interrogate(game: Game, effort: str, attempt: int, file: str) -> dict:
     """One detective, one independent attempt. Errors and timeouts count as wrong, not a crash."""
     agent = detective.clone(
         name=f"Detective {effort} #{attempt}",
-        model_settings=SETTINGS.resolve(ModelSettings(reasoning=Reasoning(effort=effort, summary="auto"))),
+        model_settings=SETTINGS.resolve(ModelSettings(reasoning=Reasoning(effort=effort))),  # Gemini returns its thoughts on its own
     )
     record = {"effort": effort, "attempt": attempt, "thoughts": ""}
     try:
-        result = await run_agent(game, agent, file, MAIN_MODEL, limit=DETECTIVE_LIMIT)
+        result = await run_agent(game, agent, file, DETECTIVE_MODEL, limit=DETECTIVE_LIMIT)
         record.update(result.final_output.model_dump())
         record["thoughts"] = thoughts(result)
     except OutOfTime:
@@ -515,12 +592,20 @@ async def interrogate(game: Game, effort: str, attempt: int, file: str) -> dict:
 
 
 async def investigate(game: Game) -> None:
-    """Six detectives work the case at once: three efforts, ATTEMPTS each."""
+    """Six detectives work the case: three efforts, ATTEMPTS each, AT_ONCE at a time."""
     since = time.monotonic()
     file = case_file(game.blueprint, game.clues)
     game.hooks.activity("Detectives", f"{len(EFFORTS) * ATTEMPTS} detectives are working the case")
-    jobs = [interrogate(game, e, a, file) for e in EFFORTS for a in range(1, ATTEMPTS + 1)]
-    game.detectives = list(await asyncio.gather(*jobs))
+    gate = asyncio.Semaphore(AT_ONCE)
+
+    async def one(effort: str, attempt: int) -> dict:
+        async with gate:
+            return await interrogate(game, effort, attempt, file)
+
+    # Fan out in parallel, at most AT_ONCE at a time; attempt 1 of every effort goes first
+    jobs = [one(e, a) for a in range(1, ATTEMPTS + 1) for e in EFFORTS]
+    by_order = await asyncio.gather(*jobs)
+    game.detectives = sorted(by_order, key=lambda d: (EFFORTS.index(d["effort"]), d["attempt"]))
     _, game.measured = score(game.detectives)
     game.stage("detectives", since)
 
@@ -542,12 +627,13 @@ def score(detectives: list[dict]) -> tuple[list[dict], str]:
             }
         )
     by = {s["effort"]: s for s in summary}
+    # How little thinking still solves it: a quick read every time, sometimes, or never
     if by["low"]["pass^k"]:
-        difficulty = "easy"  # even a quick read cracks it, every time
-    elif by["low"]["pass@k"] or by["medium"]["pass@k"]:
-        difficulty = "medium"
-    elif by["high"]["pass@k"]:
-        difficulty = "hard"  # only careful reasoning gets there
+        difficulty = "easy"  # a quick read cracks it, every time
+    elif by["low"]["pass@k"]:
+        difficulty = "medium"  # a quick read cracks it, sometimes
+    elif by["medium"]["pass@k"] or by["high"]["pass@k"]:
+        difficulty = "hard"  # a quick read never does: it takes more reasoning
     else:
         difficulty = "unsolved"  # provably solvable, but no detective got it
     return summary, difficulty
@@ -584,9 +670,29 @@ async def polish(game: Game) -> None:
     game.polished = f"rewrote the clues the detectives misread: {before} → {game.measured}"
 
 
+def story_event(bp: Blueprint) -> dict:
+    """The story so far, for the page to tell while the clues are written. Only what the guests will
+    see anyway: no truth, no secrets, no clues."""
+    c = bp.case
+    return {
+        "type": "story",
+        "title": c.title,
+        "setting": c.setting,
+        "intro": c.intro,
+        "victim": c.victim,
+        "method": c.method,
+        "weapon": c.weapon,
+        "crime_room": c.crime_room,
+        "weapon_source": c.weapon_source,
+        "places": c.places,
+        "suspects": [{"name": x.name, "description": x.description} for x in c.suspects],
+    }
+
+
 async def make_mystery(game: Game, previous: Blueprint | None = None, notes: str = "") -> None:
     # 1. The case and the truth: consistent, and the killer not obvious from the story
     game.blueprint = await design_case(game, previous, notes)
+    game.hooks.emit(story_event(game.blueprint))  # the page tells the story while the clues are written
     # 2. Clues, until one answer fits and every clue reads as intended (or the safety net finishes it)
     game.clues = await write_clues(game)
     # 3. Six detectives measure how hard it is
@@ -677,6 +783,8 @@ def solution(game: Game, host: bool) -> dict:
         "measured": measured,
         "summary": summary,
         "detectives": game.detectives,
+        "herrings": mystery.verify(bp, game.clues, game.difficulty)["herrings"],  # revealed with the truth
+        "difficulty": game.difficulty,
     }
     if host:
         out |= {

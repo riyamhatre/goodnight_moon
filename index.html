@@ -4,6 +4,9 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Goodnight Moon</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;1,400&family=Nosifer&family=Special+Elite&display=swap" rel="stylesheet" />
         <style>
             * {
                 box-sizing: border-box;
@@ -11,20 +14,31 @@
                 padding: 0;
             }
             :root {
-                --ink: #e8e2d4;
-                --dim: #8a8478;
-                --line: #2c2a33;
-                --card: #15141b;
-                --candle: #e0b354;
-                --blood: #b3413b;
-                --good: #7fa77a;
+                --ink: #f0e4da;
+                --dim: #b09c93;
+                --blood: #c41d15;
+                --blood-deep: #5e0907;
+                --ember: #ff6a48;
+                --candle: #eab765;
+                --good: #9ccc8f;
+                --card: rgba(14, 4, 6, 0.8);
+                --line: rgba(255, 110, 90, 0.18);
+                --drip: "Nosifer", "Special Elite", Georgia, serif;
+                --type: "Special Elite", "Courier New", monospace;
+                --read: "Crimson Pro", Georgia, serif;
+                --small: system-ui, -apple-system, sans-serif;
+            }
+            html,
+            body {
+                min-height: 100%;
             }
             body {
-                font-family: Georgia, "Times New Roman", serif;
-                background: #0c0b10;
+                font-family: var(--read);
+                font-size: 1.15rem;
                 color: var(--ink);
-                padding: 2rem;
+                background: #060203;
                 line-height: 1.6;
+                overflow-x: hidden;
             }
             /* The context panel shows the Clue Writer's prompt, which holds the answer: hidden until asked */
             body:not(.show-minds) {
@@ -33,196 +47,685 @@
             body:not(.show-minds) #context-panel {
                 display: none;
             }
-            main {
-                max-width: 820px;
-                margin: 0 auto;
+            .hidden {
+                display: none !important;
+            }
+
+            /* ================= The sky: behind every screen ================= */
+
+            #sky {
+                position: fixed;
+                inset: 0;
+                z-index: -1;
+                overflow: hidden;
+                background: radial-gradient(ellipse at 50% 35%, #3a0809 0%, #170405 45%, #050203 100%);
+            }
+            /* Red lightning, now and then */
+            #sky::after {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background: #b30d06;
+                opacity: 0;
+                mix-blend-mode: screen;
+                animation: lightning 17s infinite;
+                pointer-events: none;
+            }
+            @keyframes lightning {
+                0%,
+                95.5%,
+                100% {
+                    opacity: 0;
+                }
+                96% {
+                    opacity: 0.22;
+                }
+                96.4% {
+                    opacity: 0;
+                }
+                97% {
+                    opacity: 0.14;
+                }
+                97.6% {
+                    opacity: 0;
+                }
+            }
+            #dawn {
+                position: absolute;
+                inset: 0;
+                opacity: 0;
+                transition: opacity 6s ease;
+                background: linear-gradient(to top, #ffd394 0%, #f59b68 22%, #c25670 50%, #44285c 80%, #1c1433 100%);
+            }
+            #stars {
+                position: absolute;
+                inset: 0;
+                transition: opacity 4s ease;
+            }
+            .star {
+                position: absolute;
+                width: 2px;
+                height: 2px;
+                border-radius: 50%;
+                background: #ffe4da;
+                animation: twinkle 4s ease-in-out infinite;
+            }
+            @keyframes twinkle {
+                50% {
+                    opacity: 0.1;
+                }
+            }
+            #moon {
+                --size: min(58vmin, 540px);
+                position: absolute;
+                left: 50%;
+                top: 46%;
+                width: var(--size);
+                height: var(--size);
+                transform: translate(-50%, -50%);
+                border-radius: 50%;
+                background:
+                    radial-gradient(circle at 63% 36%, rgba(40, 0, 0, 0.34) 0 6%, transparent 7%),
+                    radial-gradient(circle at 36% 63%, rgba(40, 0, 0, 0.3) 0 10%, transparent 11%),
+                    radial-gradient(circle at 30% 30%, rgba(40, 0, 0, 0.22) 0 5%, transparent 6%),
+                    radial-gradient(circle at 72% 68%, rgba(40, 0, 0, 0.22) 0 4%, transparent 5%),
+                    radial-gradient(circle at 52% 52%, rgba(40, 0, 0, 0.16) 0 3%, transparent 4%),
+                    radial-gradient(circle at 38% 34%, #ff7f5a 0%, #c9241a 38%, #720d0a 72%, #320504 100%);
+                box-shadow:
+                    0 0 70px 14px rgba(215, 35, 20, 0.5),
+                    0 0 260px 100px rgba(150, 8, 6, 0.32),
+                    inset -3vmin -3vmin 7vmin rgba(0, 0, 0, 0.6);
+                animation: heartbeat 2.4s ease-in-out infinite;
+                transition:
+                    left 2.6s ease,
+                    top 2.6s ease,
+                    width 2.6s ease,
+                    height 2.6s ease,
+                    opacity 3s ease;
+            }
+            /* The moon has a pulse */
+            @keyframes heartbeat {
+                0%,
+                40%,
+                100% {
+                    filter: brightness(1);
+                }
+                12% {
+                    filter: brightness(1.18) saturate(1.15);
+                }
+                24% {
+                    filter: brightness(1.08);
+                }
+                30% {
+                    filter: brightness(1.16) saturate(1.1);
+                }
+            }
+            .cloud {
+                position: absolute;
+                top: 18%;
+                left: -40%;
+                width: 46vw;
+                height: 14vh;
+                border-radius: 50%;
+                background: radial-gradient(ellipse at center, rgba(8, 2, 3, 0.92), rgba(8, 2, 3, 0) 70%);
+                filter: blur(10px);
+                animation: cross 75s linear infinite;
+                transition: opacity 4s ease;
+            }
+            .cloud.two {
+                top: 38%;
+                height: 10vh;
+                width: 34vw;
+                animation-duration: 110s;
+                animation-delay: -55s;
+            }
+            @keyframes cross {
+                to {
+                    transform: translateX(240vw);
+                }
+            }
+            #sun {
+                position: absolute;
+                left: 50%;
+                bottom: -40vmin;
+                width: 36vmin;
+                height: 36vmin;
+                transform: translateX(-50%);
+                border-radius: 50%;
+                opacity: 0;
+                background: radial-gradient(circle, #fffbe8 0%, #ffe39a 38%, #ffad55 66%, rgba(255, 150, 70, 0) 71%);
+                box-shadow: 0 0 160px 60px rgba(255, 190, 110, 0.45);
+                transition:
+                    bottom 7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.8s,
+                    opacity 3s ease 0.8s;
+            }
+            .fog {
+                position: absolute;
+                left: 0;
+                bottom: 0;
+                width: 200%;
+                height: 50vh;
+                background: radial-gradient(ellipse at center, rgba(150, 25, 25, 0.24), transparent 62%);
+                background-size: 50% 100%;
+                animation: drift 70s linear infinite;
+                pointer-events: none;
+                transition: opacity 4s ease;
+            }
+            .fog.two {
+                bottom: 8vh;
+                opacity: 0.6;
+                animation-duration: 110s;
+                animation-direction: reverse;
+            }
+            @keyframes drift {
+                to {
+                    transform: translateX(-50%);
+                }
+            }
+            #land {
+                position: absolute;
+                left: 0;
+                bottom: 0;
+                width: 150vw;
+                height: 44vh;
+                transition:
+                    transform 10s ease-in-out,
+                    opacity 2s ease,
+                    height 2s ease;
+            }
+            #land svg {
+                width: 100%;
+                height: 100%;
+                display: block;
+            }
+            /* Eyes in the dark */
+            .eyes {
+                position: absolute;
                 display: flex;
-                flex-direction: column;
-                gap: 1.5rem;
+                gap: 9px;
+                animation: watch 4.5s ease forwards;
+                pointer-events: none;
             }
-            header h1 {
-                font-size: 2.2rem;
-                font-weight: normal;
-                letter-spacing: 0.04em;
+            .eyes i {
+                width: 7px;
+                height: 4px;
+                border-radius: 50%;
+                background: #ff2a14;
+                box-shadow: 0 0 8px 2px rgba(255, 30, 10, 0.8);
             }
-            header p {
+            @keyframes watch {
+                0% {
+                    opacity: 0;
+                }
+                12%,
+                30%,
+                40%,
+                80% {
+                    opacity: 1;
+                }
+                34% {
+                    opacity: 0.05;
+                }
+                100% {
+                    opacity: 0;
+                }
+            }
+            .vignette {
+                position: absolute;
+                inset: 0;
+                background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.82) 100%);
+                pointer-events: none;
+                transition: opacity 4s ease;
+            }
+            /* Film grain over everything, very faint */
+            #grain {
+                position: fixed;
+                inset: -50%;
+                z-index: 50;
+                pointer-events: none;
+                opacity: 0.07;
+                background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+                animation: grain 0.9s steps(5) infinite;
+            }
+            @keyframes grain {
+                20% {
+                    transform: translate(-3%, 2%);
+                }
+                40% {
+                    transform: translate(2%, -3%);
+                }
+                60% {
+                    transform: translate(-2%, -1%);
+                }
+                80% {
+                    transform: translate(3%, 3%);
+                }
+            }
+            /* Blood oozing from the top of the screen */
+            #drips {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 0;
+                z-index: 40;
+                pointer-events: none;
+                transition: opacity 1.5s ease;
+            }
+            #drips::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 7px;
+                background: linear-gradient(#3a0302, #8d0c08);
+                box-shadow: 0 2px 6px rgba(140, 10, 6, 0.6);
+            }
+            .ooze {
+                position: absolute;
+                top: 5px;
+                width: var(--w, 8px);
+                height: var(--h, 80px);
+                transform-origin: top;
+                border-radius: 0 0 99px 99px;
+                background: linear-gradient(#6d0906, #a3120c);
+                animation: ooze var(--t, 12s) ease-in infinite;
+                animation-delay: var(--d, 0s);
+            }
+            .ooze::after {
+                content: "";
+                position: absolute;
+                left: 50%;
+                bottom: -6px;
+                width: calc(var(--w, 8px) + 5px);
+                height: calc(var(--w, 8px) + 5px);
+                transform: translateX(-50%);
+                border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+                background: #a3120c;
+            }
+            @keyframes ooze {
+                0% {
+                    transform: scaleY(0.05);
+                    opacity: 1;
+                }
+                75% {
+                    transform: scaleY(1);
+                    opacity: 1;
+                }
+                100% {
+                    transform: scaleY(1.05);
+                    opacity: 0;
+                }
+            }
+
+            .lit {
+                fill: #ffb65e;
+                opacity: 0.7;
+                animation: flicker 3.5s ease-in-out infinite;
+            }
+            .lit:nth-of-type(3n) {
+                animation-delay: -1.2s;
+            }
+            .lit:nth-of-type(4n) {
+                animation-delay: -2.3s;
+            }
+            @keyframes flicker {
+                40% {
+                    opacity: 0.4;
+                }
+                60% {
+                    opacity: 0.9;
+                }
+            }
+            .wave {
+                animation: wave 9s ease-in-out infinite alternate;
+            }
+            @keyframes wave {
+                to {
+                    transform: translateX(-60px);
+                }
+            }
+            .beam {
+                transform-origin: 1115px 182px;
+                animation: sweep 7s ease-in-out infinite alternate;
+            }
+            @keyframes sweep {
+                from {
+                    transform: rotate(-8deg);
+                }
+                to {
+                    transform: rotate(12deg);
+                }
+            }
+            .rolling {
+                animation: roll 26s linear infinite;
+            }
+            @keyframes roll {
+                from {
+                    transform: translateX(-500px);
+                }
+                to {
+                    transform: translateX(1600px);
+                }
+            }
+            .crow {
+                fill: none;
+                stroke: #070102;
+                stroke-width: 3;
+                animation: fly 40s linear infinite;
+            }
+            @keyframes fly {
+                from {
+                    transform: translate(-200px, 0);
+                }
+                to {
+                    transform: translate(1700px, -60px);
+                }
+            }
+            .noose {
+                transform-origin: 190px 226px;
+                animation: sway 6s ease-in-out infinite alternate;
+            }
+            @keyframes sway {
+                from {
+                    transform: rotate(-4deg);
+                }
+                to {
+                    transform: rotate(4deg);
+                }
+            }
+
+            /* Where the sky is, per screen */
+            body[data-screen="plan"] #moon {
+                --size: 24vmin;
+                left: 82%;
+                top: 20%;
+            }
+            body[data-screen="brewing"] #moon,
+            body[data-screen="journey"] #moon {
+                --size: 30vmin;
+                left: 76%;
+                top: 22%;
+            }
+            body[data-screen="brewing"] #land,
+            body[data-screen="journey"] #land {
+                height: 34vh;
+            }
+            body[data-screen="review"] #moon,
+            body[data-screen="solve"] #moon {
+                --size: 16vmin;
+                left: 94%;
+                top: 6%;
+                opacity: 0.45;
+            }
+            body[data-screen="review"] #land,
+            body[data-screen="solve"] #land {
+                opacity: 0.25;
+            }
+            body[data-screen="reveal"] #moon {
+                --size: 20vmin;
+                left: 88%;
+                top: 115%;
+                opacity: 0;
+            }
+            body[data-screen="reveal"] #dawn,
+            body[data-screen="reveal"] #sun {
+                opacity: 1;
+            }
+            body[data-screen="reveal"] #sun {
+                bottom: 18vh;
+            }
+            body[data-screen="reveal"] #stars,
+            body[data-screen="reveal"] .fog,
+            body[data-screen="reveal"] .cloud,
+            body[data-screen="reveal"] .vignette,
+            body[data-screen="review"] #drips,
+            body[data-screen="solve"] #drips,
+            body[data-screen="reveal"] #drips {
+                opacity: 0;
+            }
+            body[data-screen="reveal"] #sky::after {
+                animation: none;
+            }
+
+            /* ================= Shared pieces ================= */
+
+            .screen {
+                min-height: 100vh;
+                padding: 2.5rem 1.5rem 4rem;
+                animation: rise 1.4s ease both;
+            }
+            @keyframes rise {
+                from {
+                    opacity: 0;
+                    transform: translateY(14px);
+                }
+            }
+            .kicker {
+                font-family: var(--type);
+                font-size: 0.85rem;
+                letter-spacing: 0.22em;
+                text-transform: uppercase;
                 color: var(--dim);
-                font-style: italic;
             }
-            section {
+            h1,
+            h2,
+            h3 {
+                font-weight: normal;
+            }
+            .card {
+                position: relative;
                 background: var(--card);
                 border: 1px solid var(--line);
-                border-radius: 6px;
-                padding: 1.25rem 1.5rem;
+                border-radius: 4px;
+                padding: 1.4rem 1.6rem;
+                backdrop-filter: blur(3px);
+                box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
             }
-            h2 {
-                font-family: system-ui, sans-serif;
-                font-size: 0.72rem;
-                text-transform: uppercase;
-                letter-spacing: 0.12em;
-                color: var(--dim);
-                font-weight: 500;
-                margin: 0 0 0.8rem;
+            .card + .card {
+                margin-top: 1.2rem;
+            }
+            /* A spatter of blood on some cards */
+            .card.spatter::after {
+                content: "";
+                position: absolute;
+                top: -14px;
+                right: -10px;
+                width: 120px;
+                height: 110px;
+                pointer-events: none;
+                background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 110'><g fill='%23960c08'><circle cx='80' cy='30' r='17'/><circle cx='62' cy='22' r='7'/><circle cx='99' cy='48' r='8'/><circle cx='58' cy='46' r='5'/><circle cx='104' cy='14' r='4'/><circle cx='40' cy='16' r='3'/><circle cx='70' cy='62' r='3.5'/><circle cx='112' cy='70' r='2.5'/><circle cx='30' cy='34' r='2'/><path d='M76 44 Q78 80 74 98 Q72 104 70 98 Q68 80 72 44Z'/><circle cx='72' cy='99' r='4'/></g></svg>") no-repeat;
+                opacity: 0.85;
+            }
+            .card h2 {
+                font-family: var(--type);
+                font-size: 1.3rem;
+                color: var(--candle);
+                margin-bottom: 0.8rem;
                 display: flex;
                 justify-content: space-between;
                 align-items: baseline;
                 gap: 1rem;
-            }
-            * + h2 {
-                margin-top: 1.4rem;
-            }
-            h3 {
-                font-size: 1.5rem;
-                font-weight: normal;
-                color: var(--candle);
-            }
-            label {
-                display: block;
-                font-family: system-ui, sans-serif;
-                font-size: 0.75rem;
-                color: var(--dim);
-            }
-            label + label,
-            label + .row {
-                margin-top: 1rem;
-            }
-            input,
-            select,
-            textarea {
-                width: 100%;
-                margin-top: 0.3rem;
-                padding: 0.55rem 0;
-                background: transparent;
-                color: var(--ink);
-                border: none;
-                border-bottom: 1px solid var(--line);
-                font: inherit;
-                font-size: 1rem;
-                outline: none;
-            }
-            textarea {
-                resize: vertical;
-                min-height: 3.5rem;
-            }
-            select option {
-                background: var(--card);
-            }
-            input:focus,
-            select:focus,
-            textarea:focus {
-                border-bottom-color: var(--candle);
-            }
-            .row {
-                display: flex;
-                gap: 1.5rem;
-                align-items: flex-end;
-            }
-            .row label {
-                flex: 1;
-            }
-            button {
-                padding: 0.7rem 1.4rem;
-                background: var(--candle);
-                color: #1a1408;
-                border: none;
-                border-radius: 4px;
-                font-family: system-ui, sans-serif;
-                font-size: 0.75rem;
-                text-transform: uppercase;
-                letter-spacing: 0.08em;
-                cursor: pointer;
-                white-space: nowrap;
-            }
-            button:disabled {
-                opacity: 0.3;
-                cursor: default;
-            }
-            button.ghost {
-                background: transparent;
-                color: var(--dim);
-                border: 1px solid var(--line);
-            }
-            #activity {
-                list-style: none;
-                font-family: ui-monospace, monospace;
-                font-size: 0.8rem;
-                line-height: 1.7;
-                max-height: 14rem;
-                overflow-y: auto;
-            }
-            .agent {
-                color: var(--candle);
-            }
-            .error {
-                color: var(--blood);
-            }
-            #status {
-                text-transform: none;
-                letter-spacing: 0;
-            }
-            .empty {
-                color: var(--dim);
-                font-style: italic;
-            }
-            .hidden {
-                display: none !important;
+                flex-wrap: wrap;
             }
             .meta {
                 color: var(--dim);
                 font-style: italic;
             }
-            .fact {
-                border-left: 2px solid var(--blood);
-                padding-left: 0.8rem;
-                margin: 1rem 0;
+            .right {
+                color: var(--good);
             }
-            .suspects {
-                display: grid;
-                grid-template-columns: repeat(2, 1fr);
-                gap: 0.8rem;
-                margin-bottom: 0.5rem;
+            .wrong {
+                color: #ff6b5e;
             }
-            .suspect {
+            button {
+                font: inherit;
+                cursor: pointer;
+            }
+            button:disabled {
+                opacity: 0.35;
+                cursor: default;
+            }
+            .dare {
+                position: relative;
+                display: inline-block;
+                padding: 1rem 2.6rem 1.05rem;
+                font-family: var(--type);
+                font-size: 1.25rem;
+                letter-spacing: 0.06em;
+                color: #f7e5dc;
+                background: linear-gradient(#a3110c, #560705 85%);
+                border: 1px solid #250302;
+                border-radius: 3px 3px 8px 8px;
+                box-shadow:
+                    0 0 34px rgba(210, 25, 15, 0.45),
+                    inset 0 1px 0 rgba(255, 160, 140, 0.3);
+                text-shadow: 0 1px 2px #000;
+                transition:
+                    transform 0.2s ease,
+                    box-shadow 0.3s ease;
+            }
+            .dare:not(:disabled):hover {
+                box-shadow:
+                    0 0 60px rgba(230, 30, 20, 0.75),
+                    inset 0 1px 0 rgba(255, 160, 140, 0.4);
+                animation: shiver 0.35s linear 2;
+            }
+            @keyframes shiver {
+                25% {
+                    transform: translate(-1px, 1px) rotate(-0.4deg);
+                }
+                75% {
+                    transform: translate(1px, -1px) rotate(0.4deg);
+                }
+            }
+            .drip {
+                position: absolute;
+                top: 92%;
+                width: 9px;
+                border-radius: 0 0 9px 9px;
+                background: linear-gradient(#560705, #8a0f0b);
+                animation: drip 4.5s ease-in infinite;
+                pointer-events: none;
+            }
+            .drip::after {
+                content: "";
+                position: absolute;
+                left: -2px;
+                bottom: -6px;
+                width: 13px;
+                height: 13px;
+                border-radius: 50%;
+                background: #8a0f0b;
+            }
+            @keyframes drip {
+                0% {
+                    height: 2px;
+                    opacity: 1;
+                }
+                70% {
+                    height: 26px;
+                    opacity: 1;
+                }
+                100% {
+                    height: 30px;
+                    opacity: 0;
+                }
+            }
+            .btn {
+                padding: 0.7rem 1.3rem;
+                font-family: var(--type);
+                font-size: 0.95rem;
+                color: #f7e5dc;
+                background: linear-gradient(#97110c, #560705);
+                border: 1px solid #250302;
+                border-radius: 3px;
+                box-shadow: 0 0 18px rgba(200, 25, 15, 0.3);
+                text-decoration: none;
+                display: inline-block;
+            }
+            .btn:hover {
+                box-shadow: 0 0 30px rgba(230, 30, 20, 0.55);
+            }
+            .ghost {
+                padding: 0.6rem 1.1rem;
+                font-family: var(--type);
+                font-size: 0.9rem;
+                color: var(--dim);
+                background: transparent;
                 border: 1px solid var(--line);
-                border-radius: 4px;
-                padding: 0.7rem 0.9rem;
-                font-size: 0.92rem;
+                border-radius: 3px;
+                text-decoration: none;
+                display: inline-block;
             }
-            .suspect b {
-                color: var(--candle);
-                font-weight: normal;
-                font-size: 1.05rem;
+            .ghost:hover {
+                color: var(--ink);
+                border-color: var(--dim);
             }
-            ol.clues {
-                padding-left: 1.4rem;
+            .link {
+                background: none;
+                border: none;
+                color: var(--dim);
+                text-decoration: underline;
+                font-family: var(--type);
+                font-size: 0.9rem;
             }
-            ol.clues li {
-                margin-bottom: 0.5rem;
+            label {
+                display: block;
+                font-family: var(--type);
+                font-size: 0.88rem;
+                letter-spacing: 0.08em;
+                color: var(--dim);
             }
-            .badge {
-                font-family: system-ui, sans-serif;
-                font-size: 0.7rem;
-                text-transform: uppercase;
-                letter-spacing: 0.1em;
-                padding: 0.2rem 0.6rem;
-                border-radius: 999px;
-                border: 1px solid var(--candle);
-                color: var(--candle);
+            label + label,
+            label + fieldset {
+                margin-top: 1.4rem;
             }
-            .badge.bad {
-                border-color: var(--blood);
-                color: var(--blood);
+            input,
+            select,
+            textarea {
+                width: 100%;
+                margin-top: 0.35rem;
+                padding: 0.5rem 0;
+                font-family: var(--read);
+                font-size: 1.25rem;
+                color: var(--ink);
+                background: transparent;
+                border: none;
+                border-bottom: 1px solid rgba(255, 120, 100, 0.35);
+                outline: none;
+            }
+            select option {
+                background: #1a0a0c;
+            }
+            textarea {
+                resize: vertical;
+                min-height: 3.2rem;
+                font-size: 1.1rem;
+            }
+            input:focus,
+            select:focus,
+            textarea:focus {
+                border-bottom-color: var(--ember);
+            }
+            .actions {
+                display: flex;
+                gap: 0.8rem;
+                flex-wrap: wrap;
+                align-items: center;
+                margin-top: 1rem;
             }
             table {
                 border-collapse: collapse;
-                font-family: system-ui, sans-serif;
+                font-family: var(--small);
                 font-size: 0.78rem;
                 width: 100%;
             }
             th,
             td {
                 border: 1px solid var(--line);
-                padding: 0.35rem 0.45rem;
+                padding: 0.34rem 0.42rem;
                 text-align: center;
             }
             th {
@@ -235,74 +738,39 @@
                 white-space: nowrap;
             }
             .split {
-                border-left: 2px solid var(--dim);
-            }
-            td.cell {
-                cursor: pointer;
-                user-select: none;
-                min-width: 2rem;
-                height: 2rem;
-                font-size: 1rem;
-            }
-            td.no {
-                color: var(--blood);
-            }
-            td.yes {
-                color: var(--good);
+                border-left: 2px solid rgba(255, 120, 100, 0.45);
             }
             td.murder {
-                color: var(--blood);
+                color: #ff8b7e;
                 border: 2px solid var(--blood);
+                background: rgba(160, 20, 14, 0.3);
             }
             .scroll {
                 overflow-x: auto;
             }
-            #accuse-buttons {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 0.6rem;
-                margin-top: 1rem;
-            }
-            #verdict {
-                font-size: 1.4rem;
-                margin-bottom: 0.6rem;
-            }
-            #verdict.right {
-                color: var(--good);
-            }
-            #verdict.wrong {
-                color: var(--blood);
-            }
-            .detective {
-                border-top: 1px solid var(--line);
-                padding: 0.7rem 0;
-                font-size: 0.92rem;
-            }
-            .detective .who {
-                font-family: system-ui, sans-serif;
-                font-size: 0.75rem;
-                color: var(--dim);
+            .badge {
+                font-family: var(--small);
+                font-size: 0.7rem;
                 text-transform: uppercase;
-                letter-spacing: 0.08em;
+                letter-spacing: 0.12em;
+                padding: 0.2rem 0.7rem;
+                border-radius: 999px;
+                border: 1px solid var(--candle);
+                color: var(--candle);
             }
-            .detective p {
-                margin-top: 0.4rem;
-            }
-            .right {
-                color: var(--good);
-            }
-            .wrong {
-                color: var(--blood);
+            .badge.bad {
+                border-color: #ff6b5e;
+                color: #ff6b5e;
             }
             details {
                 margin-top: 0.3rem;
                 color: var(--dim);
-                font-size: 0.85rem;
+                font-size: 0.98rem;
             }
             summary {
                 cursor: pointer;
-                font-family: system-ui, sans-serif;
-                font-size: 0.75rem;
+                font-family: var(--type);
+                font-size: 0.85rem;
             }
             details pre {
                 white-space: pre-wrap;
@@ -312,129 +780,926 @@
             ul.plain {
                 padding-left: 1.2rem;
             }
-            .actions {
+            ul.plain li {
+                margin-bottom: 0.4rem;
+            }
+            .tag {
+                font-family: var(--type);
+                font-size: 0.78rem;
+                color: var(--ember);
+                margin-left: 0.5rem;
+            }
+
+            /* Case file pieces, used by the host's review and the guests' solve page */
+            .case-title {
+                font-family: var(--type);
+                font-size: clamp(1.8rem, 3.6vw, 2.6rem);
+                line-height: 1.15;
+                color: #f6e2d6;
+                margin: 0.3rem 0 0.5rem;
+                text-shadow: 0 0 18px rgba(255, 50, 30, 0.35);
+            }
+            .body-found {
+                margin-top: 1rem;
+                padding: 0.8rem 1rem;
+                border-left: 3px solid var(--blood);
+                background: rgba(120, 8, 6, 0.22);
+            }
+            .suspects {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+                gap: 0.8rem;
+            }
+            .suspect {
                 display: flex;
                 gap: 0.8rem;
-                margin-top: 1rem;
+                padding: 0.7rem 0.8rem;
+                border: 1px solid var(--line);
+                border-radius: 3px;
+                font-size: 1.02rem;
+                line-height: 1.4;
+            }
+            .suspect svg {
+                flex: none;
+            }
+            .suspect b {
+                display: block;
+                font-family: var(--type);
+                font-weight: normal;
+                font-size: 1.08rem;
+                color: var(--candle);
+                margin-bottom: 0.15rem;
+            }
+            ol.clues {
+                padding-left: 1.8rem;
+            }
+            ol.clues li {
+                margin-bottom: 0.65rem;
+                transition: opacity 0.3s ease;
+            }
+            ol.clues.tappable li {
+                cursor: pointer;
+            }
+            ol.clues li::marker {
+                color: var(--blood);
+                font-family: var(--type);
+            }
+            ol.clues li.used {
+                opacity: 0.35;
+                text-decoration: line-through;
+                text-decoration-color: var(--blood);
+            }
+            .hint {
+                font-family: var(--small);
+                font-size: 0.74rem;
+                color: var(--dim);
+            }
+            .detective {
+                border-top: 1px solid var(--line);
+                padding: 0.8rem 0;
+                font-size: 1.05rem;
+            }
+            .detective .who {
+                font-family: var(--type);
+                font-size: 0.82rem;
+                color: var(--dim);
+                letter-spacing: 0.04em;
+            }
+            .detective p {
+                margin-top: 0.4rem;
+            }
+            #answer-big {
+                font-size: 1.3rem;
+            }
+            .killer {
+                font-family: var(--type);
+                font-size: 1.5rem;
+                color: #ff9a80;
+            }
+
+            /* ================= 1. Title ================= */
+
+            #s-title {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                gap: 1.1rem;
+            }
+            #s-title h1 {
+                font-family: var(--drip);
+                font-size: clamp(2.8rem, 9.5vw, 7.5rem);
+                line-height: 1.05;
+                color: #e8170e;
+                text-shadow:
+                    0 0 18px rgba(255, 30, 10, 0.55),
+                    0 6px 0 #1a0201,
+                    0 0 80px rgba(0, 0, 0, 0.95);
+                animation: flickerTitle 9s infinite;
+            }
+            #s-title h1 span {
+                display: block;
+                color: #f3dfd3;
+                text-shadow:
+                    0 0 18px rgba(255, 60, 40, 0.5),
+                    0 6px 0 #1a0201,
+                    0 0 80px rgba(0, 0, 0, 0.95);
+            }
+            @keyframes flickerTitle {
+                0%,
+                92%,
+                100% {
+                    opacity: 1;
+                    transform: none;
+                }
+                93% {
+                    opacity: 0.35;
+                    transform: translateX(-3px) skewX(-4deg);
+                }
+                94% {
+                    opacity: 1;
+                    transform: none;
+                }
+                96% {
+                    opacity: 0.5;
+                    transform: translateX(2px);
+                }
+            }
+            #s-title .kicker {
+                color: #f0c4b8;
+                text-shadow: 0 2px 10px #000;
+            }
+            #s-title .tagline {
+                font-family: var(--type);
+                font-size: 1.15rem;
+                color: #f0d4c8;
+                text-shadow: 0 2px 12px #000;
+                max-width: 34rem;
+                min-height: 3.6rem;
+            }
+            #s-title .dare {
+                margin-top: 1.4rem;
+            }
+            #title-error {
+                font-family: var(--type);
+                color: #ffb3a8;
+                text-shadow: 0 2px 10px #000;
+            }
+
+            /* ================= 2. Plan (host) ================= */
+
+            #s-plan .card {
+                max-width: 660px;
+                margin: 5vh auto 0;
+                padding: 2.2rem 2.4rem;
+            }
+            #s-plan h1 {
+                font-family: var(--type);
+                font-size: 2.4rem;
+                color: #f6e2d6;
+                text-shadow: 0 0 22px rgba(255, 50, 30, 0.45);
+            }
+            #s-plan .lead {
+                font-style: italic;
+                color: var(--dim);
+                margin-bottom: 1.8rem;
+            }
+            fieldset {
+                border: none;
+            }
+            .levels {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 0.8rem;
+                margin-top: 0.6rem;
+            }
+            .levels label {
+                margin: 0;
+            }
+            .level input {
+                position: absolute;
+                opacity: 0;
+            }
+            .level span {
+                display: block;
+                height: 100%;
+                padding: 0.9rem 0.8rem;
+                border: 1px solid var(--line);
+                border-radius: 3px;
+                font-family: var(--read);
+                font-size: 0.98rem;
+                letter-spacing: 0;
+                line-height: 1.35;
+                color: var(--dim);
+                cursor: pointer;
+                transition: all 0.25s ease;
+            }
+            .level b {
+                display: block;
+                font-family: var(--type);
+                font-weight: normal;
+                font-size: 1.2rem;
+                color: var(--ink);
+                margin-bottom: 0.25rem;
+            }
+            .level input:checked + span {
+                border-color: var(--blood);
+                background: rgba(160, 15, 10, 0.25);
+                box-shadow: 0 0 22px rgba(200, 20, 12, 0.35);
+            }
+            .level input:focus-visible + span {
+                outline: 2px solid var(--ember);
+            }
+            #s-plan .go {
+                margin-top: 2.2rem;
+                text-align: center;
+            }
+
+            /* ================= 3. Brewing (host) ================= */
+
+            #s-brewing {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                gap: 1.6rem;
+            }
+            #progress {
+                display: flex;
                 flex-wrap: wrap;
+                justify-content: center;
+                gap: 0.4rem;
+                list-style: none;
+                font-family: var(--type);
+                font-size: 0.82rem;
+                letter-spacing: 0.12em;
+                text-transform: uppercase;
+                color: rgba(255, 220, 210, 0.35);
+            }
+            #progress li {
+                position: relative;
+            }
+            #progress li + li {
+                padding-left: 1.7rem;
+            }
+            #progress li + li::after {
+                content: "";
+                position: absolute;
+                left: 0.35rem;
+                top: 50%;
+                width: 1rem;
+                border-top: 1px solid currentColor;
+                opacity: 0.5;
+            }
+            #progress li::before {
+                content: "○ ";
+            }
+            #progress li.active {
+                color: var(--ember);
+            }
+            #progress li.active::before {
+                content: "◐ ";
+            }
+            #progress li.done {
+                color: var(--ink);
+            }
+            #progress li.done::before {
+                content: "● ";
+            }
+            #brew-title {
+                font-family: var(--type);
+                font-size: clamp(1.7rem, 4vw, 2.6rem);
+                color: #f6e2d6;
+                text-shadow: 0 0 20px rgba(255, 40, 20, 0.5);
+                max-width: 44rem;
+                min-height: 1.2em;
+            }
+            #caption {
+                min-height: 3.2rem;
+                max-width: 42rem;
+                padding: 0.6rem 1.4rem;
+                border-radius: 4px;
+                background: rgba(6, 1, 2, 0.6);
+                backdrop-filter: blur(4px);
+                font-family: var(--type);
+                font-size: 1.12rem;
+                color: #f0d0c4;
+            }
+            #caption.error {
+                color: #ffb3a8;
+            }
+            #whispers {
+                width: 100%;
+                max-width: 760px;
+                font-family: var(--small);
+                font-size: 0.78rem;
+                color: var(--dim);
+                text-align: left;
+            }
+            #whispers summary {
+                text-align: center;
+            }
+            #activity {
+                list-style: none;
+                max-height: 13rem;
+                overflow-y: auto;
+                margin-top: 0.6rem;
+                padding: 0.8rem 1rem;
+                background: rgba(0, 0, 0, 0.6);
+                border-radius: 4px;
+                font-family: ui-monospace, monospace;
+                line-height: 1.7;
+            }
+            #activity .agent {
+                color: var(--candle);
+            }
+            #activity .error {
+                color: #ff8b7e;
+            }
+
+            /* ================= 4. Review (host) ================= */
+
+            .review {
+                max-width: 960px;
+                margin: 0 auto;
+            }
+            #rv-head .kicker {
+                color: var(--ember);
+            }
+            #invite .lead {
+                font-style: italic;
+                color: var(--dim);
             }
             #link-row {
                 display: flex;
                 gap: 0.8rem;
                 align-items: flex-end;
                 margin-top: 1rem;
+                flex-wrap: wrap;
+            }
+            #link-row label {
+                flex: 1;
+                min-width: 16rem;
+            }
+            #curtain > summary {
+                font-family: var(--type);
+                font-size: 1.3rem;
+                color: var(--candle);
+            }
+            #curtain h3 {
+                font-family: var(--type);
+                font-size: 0.9rem;
+                color: var(--dim);
+                margin: 1.3rem 0 0.5rem;
+                display: flex;
+                justify-content: space-between;
+                gap: 1rem;
+                flex-wrap: wrap;
+            }
+            #curtain p,
+            #curtain li {
+                color: var(--ink);
+            }
+
+            /* ================= 5. The journey (guests) ================= */
+
+            #s-journey {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding-top: 3.2rem;
+            }
+            #dots {
+                display: flex;
+                gap: 0.6rem;
+            }
+            #dots i {
+                width: 9px;
+                height: 9px;
+                border-radius: 50%;
+                border: 1px solid rgba(255, 140, 120, 0.5);
+                transition: all 0.4s ease;
+            }
+            #dots i.on {
+                background: var(--blood);
+                border-color: var(--blood);
+                box-shadow: 0 0 10px var(--blood);
+            }
+            #stage {
+                flex: 1;
+                width: 100%;
+                max-width: 960px;
+                min-height: 56vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .scene {
+                text-align: center;
+                animation: sceneIn 1.6s ease both;
+                text-shadow: 0 2px 14px #000;
+                padding: 1rem 0;
+            }
+            .scene.leaving {
+                animation: sceneOut 0.9s ease both;
+            }
+            @keyframes sceneIn {
+                from {
+                    opacity: 0;
+                    filter: blur(8px);
+                    transform: scale(1.04);
+                }
+            }
+            @keyframes sceneOut {
+                to {
+                    opacity: 0;
+                    filter: blur(10px);
+                    transform: scale(0.96);
+                }
+            }
+            .scene .big {
+                font-family: var(--type);
+                font-size: clamp(1.7rem, 4vw, 2.8rem);
+                line-height: 1.25;
+                color: #f6e2d6;
+                margin: 0.8rem auto;
+                max-width: 46rem;
+                min-height: 1.25em;
+            }
+            .scene .big.long {
+                font-size: clamp(1.35rem, 2.6vw, 1.8rem);
+            }
+            .scene .prose {
+                font-family: var(--type);
+                font-size: 1.2rem;
+                line-height: 1.7;
+                color: #ecd2c6;
+                max-width: 42rem;
+                margin: 0.4rem auto 0;
+                padding: 0.6rem 1rem;
+                background: rgba(6, 1, 2, 0.45);
+                border-radius: 4px;
+            }
+            .scene .prose:empty {
+                display: none;
+            }
+            .typing::after {
+                content: "▍";
+                color: var(--blood);
+                animation: blink 0.8s steps(1) infinite;
+            }
+            @keyframes blink {
+                50% {
+                    opacity: 0;
+                }
+            }
+            .later {
+                opacity: 0;
+                animation: emerge 1.8s ease forwards;
+            }
+            @keyframes emerge {
+                from {
+                    opacity: 0;
+                    filter: blur(6px);
+                    transform: translateY(14px);
+                }
+                to {
+                    opacity: 1;
+                    filter: none;
+                    transform: none;
+                }
+            }
+            .outline {
+                width: min(340px, 80vw);
+                margin: 0 auto -0.5rem;
+                display: block;
+            }
+            .lanterns {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 1.5rem 2.6rem;
+                margin-top: 1.8rem;
+            }
+            .lantern {
+                width: 9rem;
+            }
+            .lantern svg {
+                width: 46px;
+                height: 82px;
+                overflow: visible;
+            }
+            .lantern .glow {
+                animation: flicker 2.6s ease-in-out infinite;
+            }
+            .lantern.grave .glow,
+            .lantern.grave .flame {
+                animation: dying 3.2s steps(1) infinite;
+            }
+            @keyframes dying {
+                0%,
+                100% {
+                    opacity: 1;
+                }
+                8% {
+                    opacity: 0.15;
+                }
+                11% {
+                    opacity: 0.9;
+                }
+                47% {
+                    opacity: 0.25;
+                }
+                52% {
+                    opacity: 1;
+                }
+                71% {
+                    opacity: 0.1;
+                }
+                73% {
+                    opacity: 0.8;
+                }
+            }
+            .lantern b {
+                display: block;
+                font-family: var(--type);
+                font-weight: normal;
+                font-size: 1.1rem;
+                color: var(--ink);
+            }
+            .lantern small {
+                display: block;
+                font-size: 0.95rem;
+                font-style: italic;
+                color: #ff9a80;
+            }
+            .figures {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 1.4rem 1.6rem;
+                margin-top: 1.4rem;
+            }
+            .figure {
+                width: 11rem;
+            }
+            .figure svg {
+                width: 64px;
+                height: 116px;
+                animation: sway 5s ease-in-out infinite alternate;
+                transform-origin: bottom center;
+            }
+            .figure:nth-child(2n) svg {
+                animation-delay: -2s;
+            }
+            .figure b {
+                display: block;
+                font-family: var(--type);
+                font-weight: normal;
+                font-size: 1.12rem;
+                color: var(--ink);
+            }
+            .figure small {
+                display: block;
+                font-size: 1rem;
+                line-height: 1.35;
+                color: #dcc3b8;
+            }
+            .figure em {
+                display: block;
+                margin-top: 0.3rem;
+                font-size: 0.95rem;
+                line-height: 1.35;
+                color: #ff9a80;
+            }
+            #journey-actions {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 0.8rem;
+                margin: 0.8rem 0 1rem;
+                min-height: 5.5rem;
+            }
+            #next-btn {
+                animation: emerge 1s ease both;
+            }
+            #next-btn.solve {
+                animation:
+                    emerge 1s ease both,
+                    pulse 2.2s ease-in-out infinite;
+            }
+            @keyframes pulse {
+                50% {
+                    box-shadow: 0 0 70px rgba(235, 30, 20, 0.8);
+                }
+            }
+
+            /* ================= 6. Solve (guests) ================= */
+
+            .solve {
+                display: grid;
+                grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+                gap: 1.4rem;
+                max-width: 1240px;
+                margin: 0 auto;
+                align-items: start;
+            }
+            .solve > div:last-child {
+                position: sticky;
+                top: 1rem;
+            }
+            td.cell {
+                cursor: pointer;
+                user-select: none;
+                min-width: 1.9rem;
+                height: 1.9rem;
+                font-size: 1rem;
+            }
+            td.cell:hover {
+                background: rgba(255, 110, 90, 0.08);
+            }
+            td.no {
+                color: #ff6b5e;
+            }
+            td.yes {
+                color: var(--good);
+                background: rgba(120, 180, 110, 0.1);
+            }
+            #accuse-buttons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.6rem;
+                margin-top: 1rem;
+            }
+            #give-up {
+                margin-top: 0.9rem;
+            }
+
+            /* ================= 7. Dawn (guests) ================= */
+
+            #s-reveal {
+                max-width: 920px;
+                margin: 0 auto;
+            }
+            #s-reveal .card {
+                background: rgba(26, 12, 22, 0.72);
+                border-color: rgba(255, 210, 160, 0.22);
+            }
+            .dawn-head {
+                min-height: 58vh;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                text-align: center;
+                gap: 0.8rem;
+                text-shadow: 0 2px 18px rgba(60, 10, 30, 0.85);
+            }
+            .dawn-head .kicker {
+                color: #ffe3c4;
+                opacity: 0;
+                animation: appear 2s ease 2.2s forwards;
+            }
+            .dawn-head h1 {
+                font-family: var(--type);
+                font-size: clamp(2.6rem, 8vw, 5.2rem);
+                color: #fff3e2;
+                opacity: 0;
+                animation: appear 2.4s ease 2.8s forwards;
+            }
+            @keyframes appear {
+                to {
+                    opacity: 1;
+                }
+            }
+            #verdict {
+                font-family: var(--type);
+                font-size: 1.5rem;
+                max-width: 38rem;
+                opacity: 0;
+                animation: appear 2s ease 4.2s forwards;
+            }
+            #verdict.right {
+                color: #e4ffd6;
+            }
+            #verdict.wrong {
+                color: #ffe0d6;
+            }
+            #reveal-body {
+                opacity: 0;
+                animation: appear 2s ease 5.2s forwards;
+            }
+
+            @media (max-width: 860px) {
+                .solve {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+                .solve > div:last-child {
+                    position: static;
+                }
+                .levels {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+                #s-plan .card {
+                    padding: 1.6rem 1.3rem;
+                }
+                .card {
+                    padding: 1.1rem 1.1rem;
+                }
+                .figure {
+                    width: 9rem;
+                }
+                .ooze {
+                    height: calc(var(--h, 80px) * 0.4);
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                *,
+                *::before,
+                *::after {
+                    animation-duration: 0.01s !important;
+                    animation-iteration-count: 1 !important;
+                    animation-delay: 0s !important;
+                    transition-duration: 0.01s !important;
+                    transition-delay: 0s !important;
+                }
             }
         </style>
     </head>
-    <body>
-        <main>
-            <header>
-                <h1>Goodnight Moon</h1>
-                <p>Four guests. One body. Every case is proven solvable before your friends see it.</p>
-            </header>
+    <body data-screen="title">
+        <!-- The sky behind every screen: a blood moon over a landscape drawn from the setting -->
+        <div id="sky" aria-hidden="true">
+            <div id="dawn"></div>
+            <div id="stars"></div>
+            <div id="sun"></div>
+            <div id="moon"></div>
+            <div class="cloud"></div>
+            <div class="cloud two"></div>
+            <div class="fog"></div>
+            <div class="fog two"></div>
+            <div id="land"></div>
+            <div id="eyes"></div>
+            <div class="vignette"></div>
+        </div>
+        <div id="grain" aria-hidden="true"></div>
+        <div id="drips" aria-hidden="true"></div>
 
-            <!-- Host: plan a case -->
-            <section id="plan" class="hidden">
-                <h2>Plan a murder <button id="minds" class="ghost" type="button">Show the agents' minds (spoilers)</button></h2>
-                <form id="task">
-                    <label>Setting
-                        <input id="theme" value="Valentine's Day at a snowed-in ski lodge" maxlength="200" autocomplete="off" />
-                    </label>
-                    <label>Must include (up to 5, separated by commas)
-                        <input id="elements" value="a cello, twins, Aunt Rosa" maxlength="220" autocomplete="off" />
-                    </label>
-                    <div class="row">
-                        <label>Difficulty
-                            <select id="difficulty">
-                                <option value="easy">Easy</option>
-                                <option value="medium" selected>Medium</option>
-                                <option value="hard">Hard</option>
-                            </select>
-                        </label>
-                        <button id="run" type="submit">Write the case</button>
+        <!-- 1. Title (both) -->
+        <section class="screen" id="s-title">
+            <p class="kicker" id="title-kicker">A murder mystery for the long night</p>
+            <h1>Goodnight<span>Moon</span></h1>
+            <p class="tagline" id="tagline"></p>
+            <button class="dare" id="dare" type="button">
+                Continue if you dare<span class="drip" style="left: 18%; animation-delay: 0.3s"></span><span class="drip" style="left: 47%; animation-delay: 2.1s"></span><span class="drip" style="left: 79%; animation-delay: 1.2s"></span>
+            </button>
+            <p id="title-error" class="hidden"></p>
+        </section>
+
+        <!-- 2. Plan a murder (host) -->
+        <section class="screen hidden" id="s-plan">
+            <form class="card spatter" id="task">
+                <p class="kicker">Step one</p>
+                <h1>Plan a murder</h1>
+                <p class="lead">Name the place. Name what must be there. The agents will do the rest, and prove there's only one answer.</p>
+                <label>The setting
+                    <input id="theme" value="Valentine's Day at a snowed-in ski lodge" maxlength="200" autocomplete="off" />
+                </label>
+                <label>It must include (up to 5, separated by commas)
+                    <input id="elements" value="a cello, twins, Aunt Rosa" maxlength="220" autocomplete="off" />
+                </label>
+                <fieldset>
+                    <label>How cruel?</label>
+                    <div class="levels">
+                        <label class="level"><input type="radio" name="difficulty" value="easy" /><span><b>Easy</b>4 suspects. Clues say what they mean.</span></label>
+                        <label class="level"><input type="radio" name="difficulty" value="medium" checked /><span><b>Medium</b>5 suspects, 2 red herrings. Some clues only work together.</span></label>
+                        <label class="level"><input type="radio" name="difficulty" value="hard" /><span><b>Hard</b>6 suspects, 3 red herrings. Chains of 3 clues or more.</span></label>
                     </div>
-                </form>
-            </section>
-
-            <section id="activity-box" class="hidden">
-                <h2>Activity <span id="status"></span></h2>
-                <ol id="activity"><li class="empty">Each agent's steps appear here.</li></ol>
-            </section>
-
-            <!-- Both: the case file -->
-            <section id="case" class="hidden">
-                <h2>Case file <span id="for-host" class="hidden">what your guests will see</span></h2>
-                <h3 id="title"></h3>
-                <p id="setting" class="meta"></p>
-                <p id="intro" style="margin-top: 0.8rem"></p>
-                <div class="fact">
-                    <p id="victim"></p>
-                    <p id="scene"></p>
-                    <p id="rule" class="meta"></p>
+                </fieldset>
+                <div class="go">
+                    <button class="dare" id="run" type="submit">Write the case<span class="drip" style="left: 30%; animation-delay: 0.8s"></span><span class="drip" style="left: 68%; animation-delay: 2.6s"></span></button>
                 </div>
-                <div id="suspects" class="suspects"></div>
-                <h2>Clues</h2>
-                <ol id="clues" class="clues"></ol>
-            </section>
+            </form>
+        </section>
 
-            <!-- Guest: notes and accusation -->
-            <section id="notes" class="hidden">
-                <h2>Your notes <span>click a square: ✗ ruled out, ✓ confirmed</span></h2>
-                <div class="scroll"><table id="grid"></table></div>
-            </section>
+        <!-- 3. Brewing: the agents at work (host) -->
+        <section class="screen hidden" id="s-brewing">
+            <ol id="progress">
+                <li>the story</li>
+                <li>the clues</li>
+                <li>the proof</li>
+                <li>the detectives</li>
+            </ol>
+            <p class="kicker">The agents are at work</p>
+            <h1 id="brew-title"></h1>
+            <p id="caption"></p>
+            <div class="actions">
+                <button class="ghost hidden" id="back-to-plan" type="button">Back to the plan</button>
+            </div>
+            <details id="whispers">
+                <summary class="kicker">The agents' whispers</summary>
+                <ol id="activity"></ol>
+            </details>
+        </section>
 
-            <section id="accuse" class="hidden">
-                <h2>Accuse</h2>
-                <label>When did it happen?
-                    <select id="accuse-hour"></select>
-                </label>
-                <div id="accuse-buttons"></div>
-            </section>
-
-            <!-- Both: the solution. The host sees it in the preview; guests after they accuse. -->
-            <section id="solution" class="hidden">
-                <h2><span id="solution-title">The truth</span> <span id="measured"></span></h2>
-                <p id="verdict" class="hidden"></p>
-                <p id="answer"></p>
-                <p id="how" style="margin-top: 0.6rem"></p>
-                <h2>Where everyone was</h2>
-                <div class="scroll"><table id="timeline"></table></div>
-                <h2>What they were hiding</h2>
-                <ul id="secrets" class="plain"></ul>
-                <h2>How the AI detectives did</h2>
-                <div id="detectives"></div>
-                <div id="rounds-box" class="hidden">
-                    <h2>Would guests guess from the story alone?</h2>
-                    <p id="gut"></p>
-                    <h2>How the clues were checked</h2>
-                    <ul id="rounds" class="plain"></ul>
-                    <h2>What it cost <span id="cost-total"></span></h2>
-                    <div class="scroll"><table id="usage"></table></div>
-                    <p id="timings" class="meta" style="margin-top: 0.6rem"></p>
+        <!-- 4. Review: everything, for the host's eyes only -->
+        <section class="screen hidden" id="s-review">
+            <div class="review">
+                <div class="card spatter" id="rv-head">
+                    <p class="kicker">Your case is ready. Only you can see this page.</p>
+                    <h1 class="case-title" id="rv-title"></h1>
+                    <p id="answer-big"></p>
+                    <div class="actions" id="rv-badge"></div>
                 </div>
-            </section>
-
-            <!-- Host: approve, or ask for changes -->
-            <section id="host" class="hidden">
-                <h2>Your call</h2>
-                <p class="meta">Guests can't open this case until you approve it.</p>
-                <div class="actions">
-                    <button id="approve" type="button">Approve and get the guest link</button>
-                </div>
-                <div id="link-row" class="hidden">
-                    <label style="flex: 1">Send this to your guests
-                        <input id="link" readonly />
+                <div class="card" id="invite">
+                    <h2>Summon your guests</h2>
+                    <p class="lead">Nobody can open this case until you approve it. Your guests get the full night: the story, the clues, the accusation, and the dawn.</p>
+                    <div class="actions">
+                        <button class="btn" id="approve" type="button">Approve and get the guest link</button>
+                    </div>
+                    <div id="link-row" class="hidden">
+                        <label>Send this to your guests
+                            <input id="link" readonly />
+                        </label>
+                        <button class="ghost" id="copy" type="button">Copy</button>
+                        <a class="ghost" id="open-guest" target="_blank" rel="noopener">See it as a guest</a>
+                    </div>
+                    <label style="margin-top: 1.8rem">Not quite right? Ask for changes
+                        <textarea id="notes-text" maxlength="300" placeholder="e.g. Make the tone campier and replace one suspect with a ghost hunter."></textarea>
                     </label>
-                    <button id="copy" class="ghost" type="button">Copy</button>
+                    <div class="actions">
+                        <button class="ghost" id="revise" type="button">Revise the case</button>
+                        <button class="ghost" id="new-case" type="button">Plan a different murder</button>
+                    </div>
                 </div>
-                <label style="margin-top: 1.5rem">Or ask for changes
-                    <textarea id="notes-text" maxlength="300" placeholder="e.g. Swap the ski instructor for a ghost hunter, and make the tone campier."></textarea>
-                </label>
-                <div class="actions">
-                    <button id="revise" class="ghost" type="button">Revise the case</button>
+                <div id="rv-case"></div>
+                <div id="rv-truth"></div>
+                <div class="card" id="host-extras">
+                    <details id="curtain">
+                        <summary>Behind the curtain</summary>
+                        <h3>Would guests guess from the story alone?</h3>
+                        <p id="gut"></p>
+                        <h3>How the clues were checked</h3>
+                        <ul id="rounds" class="plain"></ul>
+                        <h3>What it cost <span id="cost-total"></span></h3>
+                        <div class="scroll"><table id="usage"></table></div>
+                        <p id="timings" class="meta" style="margin-top: 0.6rem"></p>
+                        <div class="actions">
+                            <button id="minds" class="ghost" type="button">Show the agents' minds (spoilers)</button>
+                        </div>
+                    </details>
                 </div>
-            </section>
-        </main>
+            </div>
+        </section>
+
+        <!-- 5. The journey: the story, one scene at a time (guests) -->
+        <section class="screen hidden" id="s-journey">
+            <div id="dots"></div>
+            <div id="stage"></div>
+            <div id="journey-actions">
+                <button class="dare hidden" id="next-btn" type="button">Next</button>
+                <button class="link" id="skip" type="button">Skip to the case file</button>
+            </div>
+        </section>
+
+        <!-- 6. Solve (guests) -->
+        <section class="screen hidden" id="s-solve">
+            <div class="solve">
+                <div id="solve-case"></div>
+                <div>
+                    <div class="card">
+                        <h2>Your notes <span class="hint">tap a square: ✗ ruled out, ✓ confirmed</span></h2>
+                        <div class="scroll"><table id="grid"></table></div>
+                    </div>
+                    <div class="card spatter">
+                        <h2>Accuse</h2>
+                        <label>When did it happen?
+                            <select id="accuse-hour"></select>
+                        </label>
+                        <div id="accuse-buttons"></div>
+                        <button class="link" id="give-up" type="button">I give up. Show me the truth.</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. Dawn: the truth (guests) -->
+        <section class="screen hidden" id="s-reveal">
+            <div class="dawn-head">
+                <p class="kicker">The night is over</p>
+                <h1>Dawn breaks</h1>
+                <p id="verdict"></p>
+            </div>
+            <div id="reveal-body">
+                <div id="reveal-truth"></div>
+                <div class="card">
+                    <h2>Your turn to host</h2>
+                    <p>Write a murder of your own, for your own friends.</p>
+                    <div class="actions"><a class="btn" href="/">Plan a murder</a></div>
+                </div>
+            </div>
+        </section>
 
         <script src="/context-panel.js"></script>
         <script>
@@ -447,67 +1712,298 @@
             };
             const show = (...ids) => ids.forEach((id) => $(id).classList.remove("hidden"));
             const hide = (...ids) => ids.forEach((id) => $(id).classList.add("hidden"));
+            const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+            const the = (place) => (/^the /i.test(place) ? place : "the " + place); // "the Study", but not "the The Study"
+            const card = (title, ...children) => {
+                const c = el("div", undefined, "card");
+                if (title) c.append(title instanceof Node ? title : el("h2", title));
+                c.append(...children);
+                return c;
+            };
 
             const caseId = new URLSearchParams(location.search).get("case"); // set: a guest opened a shared link
+            const isHost = !caseId;
             let source = null;
             let runId = null;
             let current = null; // the case on screen
+            let solution = null; // the host's copy of the truth
 
-            // --- The case file, for both modes ---
-
-            function renderCase(c) {
-                current = c;
-                $("title").textContent = c.title;
-                $("setting").textContent = c.setting;
-                $("intro").textContent = c.intro;
-                $("victim").textContent = "The victim: " + c.victim;
-                $("scene").textContent = `Found in the ${c.crime_room}: ${c.method}. It happened at ${c.hours.slice(0, -1).join(", ")} or ${c.hours.at(-1)}.`;
-                $("rule").textContent = c.rules;
-                $("suspects").replaceChildren(
-                    ...c.suspects.map((s) => {
-                        const card = el("div", undefined, "suspect");
-                        card.append(el("b", s.name), el("div", s.description), el("div", "Motive: " + s.motive, "meta"));
-                        return card;
-                    }),
-                );
-                $("clues").replaceChildren(...c.clues.map((t) => el("li", t)));
-                show("case");
+            function go(screen) {
+                for (const s of ["title", "plan", "brewing", "review", "journey", "solve", "reveal"]) $("s-" + s).classList.toggle("hidden", s !== screen);
+                document.body.dataset.screen = screen;
+                window.scrollTo({ top: 0 });
             }
 
-            // --- The solution, for the host's preview and the guests' reveal ---
+            // ================= The sky =================
 
-            function renderSolution(s, forHost) {
-                const c = current;
-                $("solution-title").textContent = forHost ? "The truth (only you see this)" : "The truth";
-                const unsolved = s.measured === "unsolved";
-                $("measured").replaceChildren(el("span", "measured: " + s.measured, unsolved ? "badge bad" : "badge"));
-                $("answer").replaceChildren(el("b", s.killer), ` did it, in the ${c.crime_room}, at ${s.murder_hour}.`);
-                $("how").textContent = s.how_it_happened;
+            (function stars() {
+                for (let i = 0; i < 140; i++) {
+                    const s = el("div", undefined, "star");
+                    s.style.left = Math.random() * 100 + "%";
+                    s.style.top = Math.random() * 70 + "%";
+                    s.style.opacity = 0.3 + Math.random() * 0.7;
+                    s.style.animationDelay = -Math.random() * 4 + "s";
+                    if (Math.random() < 0.15) s.style.width = s.style.height = "3px";
+                    $("stars").append(s);
+                }
+            })();
 
+            (function drips() {
+                for (let i = 0; i < 16; i++) {
+                    const d = el("i", undefined, "ooze");
+                    d.style.left = 2 + Math.random() * 96 + "%";
+                    d.style.setProperty("--w", 4 + Math.round(Math.random() * 7) + "px");
+                    d.style.setProperty("--h", 30 + Math.round(Math.random() * 150) + "px");
+                    d.style.setProperty("--t", 9 + Math.random() * 12 + "s");
+                    d.style.setProperty("--d", -Math.random() * 20 + "s");
+                    $("drips").append(d);
+                }
+            })();
+
+            // Something in the dark is watching
+            setInterval(() => {
+                if (!["title", "plan", "brewing", "journey"].includes(document.body.dataset.screen)) return;
+                const e = el("div", undefined, "eyes");
+                e.append(el("i"), el("i"));
+                e.style.left = 4 + Math.random() * 90 + "%";
+                e.style.bottom = 6 + Math.random() * 22 + "vh";
+                e.style.scale = String(0.7 + Math.random() * 0.8);
+                $("eyes").append(e);
+                setTimeout(() => e.remove(), 4800);
+            }, 3200);
+
+            // The landscape is drawn from the setting's words. Every shape is our own markup, never
+            // model text, so innerHTML is safe here.
+            const windows = (xs, y0, rows, w = 8, h = 11, gap = 20) =>
+                xs.map((x) => Array.from({ length: rows }, (_, r) => (Math.random() < 0.4 ? `<rect class="lit" x="${x}" y="${y0 + r * gap}" width="${w}" height="${h}"/>` : "")).join("")).join("");
+
+            const MOTIFS = {
+                mountains: () => `
+                    <path d="M0 330 L150 175 L240 245 L380 85 L520 255 L650 150 L790 300 L910 115 L1050 262 L1170 160 L1310 280 L1440 175 V400 H0Z" fill="#150405"/>
+                    <path d="M380 85 L352 122 L370 116 L384 130 L402 112Z M910 115 L884 150 L902 144 L914 158 L932 140Z M650 150 L630 176 L648 172 L664 180Z" fill="#4a1e20"/>
+                    <path d="M1010 330 V286 L1040 262 L1070 286 V330Z" fill="#0e0203"/><rect class="lit" x="1030" y="296" width="9" height="11"/>`,
+                sea: () => `
+                    <defs><linearGradient id="beam" x1="0" x2="1"><stop offset="0" stop-color="#ff9a6a" stop-opacity=".5"/><stop offset="1" stop-color="#ff9a6a" stop-opacity="0"/></linearGradient></defs>
+                    <polygon class="beam" points="1115,182 1500,120 1500,240" fill="url(#beam)"/>
+                    <path d="M1050 335 Q1090 300 1160 318 Q1200 326 1230 340 V400 H1050Z" fill="#110304"/>
+                    <path d="M1095 320 L1104 190 L1126 190 L1135 320Z" fill="#150405"/>
+                    <rect x="1098" y="170" width="34" height="20" fill="#150405"/><rect class="lit" x="1105" y="174" width="20" height="12"/>
+                    <path d="M1094 170 L1115 150 L1136 170Z" fill="#150405"/>
+                    <path class="wave" d="M-60 345 Q0 330 60 345 T180 345 T300 345 T420 345 T540 345 T660 345 T780 345 T900 345 T1020 345 T1140 345 T1260 345 T1380 345 T1500 345 V400 H-60Z" fill="#0f0203"/>`,
+                city: () => {
+                    let s = "";
+                    let x = 0;
+                    while (x < 1440) {
+                        const w = 60 + Math.round(Math.random() * 70);
+                        const h = 60 + Math.round(Math.random() * 120);
+                        s += `<rect x="${x}" y="${340 - h}" width="${w}" height="${h + 60}" fill="#120304"/>`;
+                        const cols = [];
+                        for (let c = x + 12; c < x + w - 14; c += 18) cols.push(c);
+                        s += windows(cols, 352 - h, Math.floor((h - 30) / 26), 7, 9, 26);
+                        if (Math.random() < 0.25) s += `<rect x="${x + w / 2 - 2}" y="${340 - h - 26}" width="4" height="26" fill="#120304"/>`;
+                        x += w + 4;
+                    }
+                    return s;
+                },
+                manor: () => `
+                    <path d="M520 340 V215 L580 165 L640 215 V340Z M640 340 V230 H880 V340Z M880 340 V215 L940 165 L1000 215 V340Z" fill="#130304"/>
+                    <path d="M700 230 L760 180 L820 230Z" fill="#130304"/>
+                    <path d="M560 215 V150 L580 120 L600 150 V215Z M900 215 V150 L920 120 L940 150 V215Z" fill="#130304"/>
+                    ${windows([548, 600, 660, 700, 740, 780, 820, 850, 908, 960], 245, 3, 12, 18, 30)}
+                    <rect class="lit" x="752" y="196" width="16" height="16" rx="8"/>`,
+                forest: () => {
+                    let s = "";
+                    for (let i = 0; i < 46; i++) {
+                        const x = i * 32 + Math.random() * 20;
+                        const h = 110 + Math.random() * 150;
+                        const w = h * 0.32;
+                        s += `<path d="M${x} ${350 - h} L${x - w} 350 H${x + w}Z" fill="${i % 2 ? "#110304" : "#190506"}"/>`;
+                    }
+                    return s + `<path d="M690 345 V300 L720 278 L750 300 V345Z" fill="#0e0203"/><rect class="lit" x="712" y="306" width="14" height="14"/>`;
+                },
+                train: () => `
+                    <path d="M0 300 H1440 V312 H0Z" fill="#150405"/>
+                    ${Array.from({ length: 12 }, (_, i) => `<path d="M${i * 124} 312 H${i * 124 + 124} V400 H${i * 124 + 110} Q${i * 124 + 62} 330 ${i * 124 + 14} 400 H${i * 124}Z" fill="#150405"/>`).join("")}
+                    <g class="rolling">
+                        ${[0, 92, 184, 276].map((x) => `<rect x="${x}" y="262" width="86" height="38" rx="5" fill="#100203"/>${windows([x + 10, x + 30, x + 50, x + 66], 270, 1, 12, 12)}`).join("")}
+                        <path d="M368 300 V258 H430 Q452 258 456 280 V300Z" fill="#100203"/><rect x="380" y="238" width="14" height="22" fill="#100203"/>
+                    </g>`,
+                desert: () => `
+                    <path d="M420 340 L600 140 L780 340Z M760 340 L880 205 L1000 340Z" fill="#150405"/>
+                    <path d="M600 140 L640 186 L600 176Z" fill="#2c0d0e"/>
+                    <path d="M0 340 Q300 310 600 335 T1440 325 V400 H0Z" fill="#100304"/>`,
+                house: () => `
+                    <path d="M0 320 Q240 270 480 300 T960 290 T1440 285 V400 H0Z" fill="#150405"/>
+                    <path d="M760 320 V255 L810 215 L860 255 V320Z" fill="#0f0203"/>
+                    <rect x="830" y="222" width="10" height="22" fill="#0f0203"/>
+                    <rect class="lit" x="778" y="268" width="14" height="16"/><rect class="lit" x="826" y="268" width="14" height="16"/>`,
+            };
+            const KEYWORDS = [
+                ["mountains", /\b(ski|snow|mountain|alp|alpine|chalet|lodge|winter|glacier|everest|cabin)/i],
+                ["sea", /\b(sea|ocean|ship|boat|cruise|yacht|lighthouse|beach|island|harbou?r|pirate|coast|port|lake)/i],
+                ["train", /\b(train|rail|express|station|carriage|locomotive)/i],
+                ["city", /\b(city|club|jazz|hotel|bar|casino|theat(er|re)|opera|chicago|london|paris|new york|tokyo|office|speakeasy|gala|nightclub|rooftop)/i],
+                ["manor", /\b(manor|mansion|castle|estate|abbey|palace|wedding|ball|country house|dinner|vineyard|chateau|château)/i],
+                ["forest", /\b(forest|wood|woods|camp|village|farm|halloween|hunt|witch|cottage|orchard)/i],
+                ["desert", /\b(desert|egypt|pyramid|tomb|dig|safari|oasis)/i],
+            ];
+
+            function drawLand(theme) {
+                const motif = (KEYWORDS.find(([, re]) => re.test(theme || "")) || ["house"])[0];
+                $("land").innerHTML = `
+                    <svg viewBox="0 0 1440 400" preserveAspectRatio="xMidYMax slice">
+                        <path d="M0 290 Q180 222 360 262 T720 242 T1080 258 T1440 232 V400 H0Z" fill="#1d0607"/>
+                        ${MOTIFS[motif]()}
+                        <path d="M0 362 Q360 340 720 356 T1440 350 V400 H0Z" fill="#050102"/>
+                        <path d="M128 360 V250 M128 300 L92 262 M128 280 L190 224 M128 258 L112 222 M92 262 L74 258" stroke="#050102" stroke-width="7" stroke-linecap="round" fill="none"/>
+                        <g class="noose"><path d="M190 226 V268" stroke="#050102" stroke-width="2"/><ellipse cx="190" cy="276" rx="7" ry="9" stroke="#050102" stroke-width="2.5" fill="none"/></g>
+                        <path d="M1330 360 V282 M1330 312 L1302 288 M1330 296 L1360 266" stroke="#050102" stroke-width="5" stroke-linecap="round" fill="none"/>
+                        ${[300, 340, 1180, 1220].map((x, i) => `<path d="M${x} 362 V${336 - (i % 2) * 6} M${x - 9} ${344 - (i % 2) * 6} H${x + 9}" stroke="#050102" stroke-width="4"/>`).join("")}
+                        <path class="crow" d="M0 120 q8 -7 16 0 q8 -7 16 0"/>
+                        <path class="crow" style="animation-delay:-14s" d="M0 90 q6 -5 12 0 q6 -5 12 0"/>
+                        <path class="crow" style="animation-delay:-27s" d="M0 150 q7 -6 14 0 q7 -6 14 0"/>
+                    </svg>`;
+                $("land").style.transform = "";
+            }
+            drawLand("");
+
+            // ================= Our own drawings: silhouettes, lanterns, the chalk outline =================
+
+            const HATS = [
+                `<rect x="19" y="1" width="22" height="13"/><rect x="13" y="13" width="34" height="3"/>`,
+                `<path d="M17 24 Q16 6 30 7 Q44 6 43 24 Q46 44 40 52 L20 52 Q14 44 17 24Z"/>`,
+                `<circle cx="30" cy="8" r="7"/>`,
+                `<path d="M16 17 Q30 -2 44 17Z"/><rect x="10" y="15" width="40" height="3" rx="1.5"/>`,
+                `<path d="M14 40 Q14 4 30 5 Q46 4 46 40 L42 26 Q30 14 18 26Z"/>`,
+                `<path d="M13 15 L47 15 L42 11 L18 11Z M20 11 Q30 0 40 11Z"/>`,
+            ];
+            function figure(i, small) {
+                const rim = `stroke="rgba(255,90,60,.8)" stroke-width="${small ? 2.4 : 1.4}"`;
+                return `<svg viewBox="0 0 60 120" ${small ? 'width="30" height="56"' : ""} style="color:#0a0203">
+                    <path d="M12 120 L17 60 Q30 44 43 60 L48 120Z" fill="currentColor" ${rim}/>
+                    <circle cx="30" cy="24" r="11" fill="currentColor" ${rim}/>
+                    <g fill="currentColor" ${rim}>${HATS[i % HATS.length]}</g>
+                    <circle cx="26" cy="23" r="1.6" fill="#ff2a14"><animate attributeName="opacity" values="1;1;0;1;1" dur="${4 + (i % 3)}s" repeatCount="indefinite"/></circle>
+                    <circle cx="34" cy="23" r="1.6" fill="#ff2a14"><animate attributeName="opacity" values="1;1;0;1;1" dur="${4 + (i % 3)}s" repeatCount="indefinite"/></circle>
+                </svg>`;
+            }
+            function lantern(color) {
+                return `<svg viewBox="0 0 44 78">
+                    <circle class="glow" cx="22" cy="44" r="28" fill="${color}" opacity=".3"/>
+                    <path d="M22 2 V12" stroke="#2a1212" stroke-width="2"/>
+                    <path d="M10 22 L34 22 L28 12 L16 12Z" fill="#2a1212"/>
+                    <rect class="flame" x="12" y="22" width="20" height="38" rx="3" fill="${color}" opacity=".9"/>
+                    <rect x="12" y="22" width="20" height="38" rx="3" fill="none" stroke="#2a1212" stroke-width="2"/>
+                    <path d="M8 60 H36 L32 68 H12Z" fill="#2a1212"/>
+                </svg>`;
+            }
+            const OUTLINE = `<svg class="outline" viewBox="0 0 340 150">
+                <ellipse cx="190" cy="95" rx="90" ry="26" fill="#6e0805" opacity=".75"/>
+                <ellipse cx="225" cy="102" rx="40" ry="12" fill="#8f0c07" opacity=".8"/>
+                <path d="M60 70 Q48 52 66 44 Q86 40 88 60 L120 62 L170 50 L200 22 L214 30 L190 60 L250 64 L300 40 L310 52 L262 80 L300 108 L290 120 L244 96 L170 98 L126 120 L116 108 L150 86 L88 82 Q82 96 66 92 Q50 86 60 70Z"
+                    fill="none" stroke="#f2ece6" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" opacity=".9"/>
+                <circle cx="268" cy="118" r="3" fill="#8f0c07"/><circle cx="150" cy="122" r="2" fill="#8f0c07"/><circle cx="96" cy="104" r="2.5" fill="#8f0c07"/>
+            </svg>`;
+
+            // ================= Typing, for words that should arrive one letter at a time =================
+
+            let hurry = false;
+            async function type(node, text, ms = 26) {
+                node.classList.add("typing");
+                for (let i = 1; i <= text.length; i++) {
+                    if (hurry) i = text.length;
+                    node.textContent = text.slice(0, i);
+                    if (i < text.length) await wait(".!?".includes(text[i - 1]) ? ms * 9 : ms);
+                }
+                node.classList.remove("typing");
+            }
+            async function pause(ms) {
+                const until = Date.now() + ms;
+                while (!hurry && Date.now() < until) await wait(80);
+            }
+
+            // ================= Shared: the case file and the truth =================
+
+            function caseFile(c, { host = false, herrings = [], auto = [] } = {}) {
+                const head = card(null);
+                head.classList.add("spatter");
+                const intro = el("p", c.intro);
+                intro.style.marginTop = "0.8rem";
+                const found = el("div", undefined, "body-found");
+                found.append(el("p", "The victim: " + c.victim), el("p", `Found in ${the(c.crime_room)}: ${c.method}. It happened at ${c.hours.slice(0, -1).join(", ")} or ${c.hours.at(-1)}.`));
+                const rules = el("p", c.rules, "meta");
+                rules.style.marginTop = "0.8rem";
+                head.append(el("p", host ? "The case file, as your guests will see it" : "The case file", "kicker"), el("h1", c.title, "case-title"), el("p", c.setting, "meta"), intro, found, rules);
+
+                const people = el("div", undefined, "suspects");
+                people.append(
+                    ...c.suspects.map((s, i) => {
+                        const box = el("div", undefined, "suspect");
+                        const pic = el("div");
+                        pic.innerHTML = figure(i, true);
+                        const words = el("div");
+                        words.append(el("b", s.name), el("div", s.description), el("div", "Motive: " + s.motive, "meta"));
+                        box.append(pic, words);
+                        return box;
+                    }),
+                );
+
+                const list = el("ol", undefined, host ? "clues" : "clues tappable");
+                list.append(
+                    ...c.clues.map((t, i) => {
+                        const li = el("li", t);
+                        if (host && herrings.includes(i + 1)) li.append(el("span", "red herring", "tag"));
+                        if (host && auto.includes(i + 1)) li.append(el("span", "added by the checker", "tag"));
+                        if (!host) li.addEventListener("click", () => li.classList.toggle("used"));
+                        return li;
+                    }),
+                );
+                const cluesTitle = el("h2", "The clues");
+                if (!host) cluesTitle.append(el("span", "tap a clue to cross it off", "hint"));
+                return [head, card("The suspects", people), card(cluesTitle, list)];
+            }
+
+            function truth(s, c) {
+                const answer = el("p");
+                answer.append(el("span", s.killer, "killer"), ` did it, in ${the(c.crime_room)}, at ${s.murder_hour}.`);
+                const how = el("p", s.how_it_happened);
+                how.style.marginTop = "0.7rem";
+
+                const table = el("table");
                 const head = el("tr");
                 head.append(el("th"), ...c.hours.map((h) => el("th", h)));
-                const rows = s.timeline.map((t) => {
-                    const tr = el("tr");
-                    tr.append(el("th", t.suspect, "name"));
-                    t.places.forEach((p, h) => {
-                        const murder = t.suspect === s.killer && c.hours[h] === s.murder_hour;
-                        tr.append(el("td", p, murder ? "murder" : ""));
-                    });
-                    return tr;
-                });
-                $("timeline").replaceChildren(head, ...rows);
-                $("secrets").replaceChildren(...s.secrets.map((x) => el("li", `${x.suspect}: ${x.secret}`)));
+                table.append(
+                    head,
+                    ...s.timeline.map((t) => {
+                        const tr = el("tr");
+                        tr.append(el("th", t.suspect, "name"));
+                        t.places.forEach((p, h) => tr.append(el("td", p, t.suspect === s.killer && c.hours[h] === s.murder_hour ? "murder" : "")));
+                        return tr;
+                    }),
+                );
+                const scroll = el("div", undefined, "scroll");
+                scroll.append(table);
 
-                $("detectives").replaceChildren(
-                    ...(unsolved ? [el("p", "No detective solved it. The logic is sound, but the clues may be too hard to read: consider revising.", "wrong")] : []),
+                const secrets = el("ul", undefined, "plain");
+                secrets.append(...s.secrets.map((x) => el("li", `${x.suspect}: ${x.secret}`)));
+                const herrings = el("ul", undefined, "plain");
+                const hs = s.herrings || [];
+                herrings.append(...(hs.length ? [...hs.map((n) => el("li", `Clue ${n}: ${c.clues[n - 1]}`)), el("li", "Each one is true, and points at someone innocent.", "meta")] : [el("li", "None in this case.", "meta")]));
+
+                const unsolved = s.measured === "unsolved";
+                const dTitle = el("h2", "How the AI detectives did");
+                dTitle.append(el("span", `asked: ${s.difficulty} · measured: ${s.measured}`, unsolved ? "badge bad" : "badge"));
+                const ds = el("div");
+                ds.append(
+                    ...(unsolved ? [el("p", "No detective solved it. The logic is proven sound, but the clues may be hard to read.", "wrong")] : []),
                     ...s.summary.map((sum) => {
                         const box = el("div", undefined, "detective");
                         box.append(el("div", `${sum.effort} effort: right ${sum.right} of ${sum.k} · pass@1 ${sum["pass@1"].toFixed(2)} · pass@k ${sum["pass@k"] ? "yes" : "no"} · pass^k ${sum["pass^k"] ? "yes" : "no"}`, "who"));
                         for (const d of s.detectives.filter((d) => d.effort === sum.effort)) {
                             const line = el("p");
-                            const answer = d.culprit ? `${d.culprit} at ${d.hour}` : "no answer";
+                            const a = d.culprit ? `${d.culprit} at ${d.hour}` : "no answer";
                             const clue = d.key_clue ? ` (key clue: ${d.key_clue})` : "";
-                            line.append(el("span", (d.correct ? "✓ " : "✗ ") + answer + clue + ". ", d.correct ? "right" : "wrong"), d.reasoning);
+                            line.append(el("span", (d.correct ? "✓ " : "✗ ") + a + clue + ". ", d.correct ? "right" : "wrong"), d.reasoning);
                             box.append(line);
                             if (d.thoughts) {
                                 const more = el("details");
@@ -518,19 +2014,126 @@
                         return box;
                     }),
                 );
-
-                if (forHost) renderBehindTheScenes(s);
-                show("solution");
+                return [card("The truth", answer, how), card("Where everyone was", scroll), card("What they were hiding", secrets), card("The red herrings", herrings), card(dTitle, ds)];
             }
 
-            // --- Host only: how the case was made, and what it cost ---
+            // ================= HOST: plan, brew, review =================
+
+            function step(i) {
+                document.querySelectorAll("#progress li").forEach((li, n) => (li.className = n < i ? "done" : n === i ? "active" : ""));
+            }
+
+            let captionToken = 0;
+            async function caption(text, cls = "") {
+                const token = ++captionToken;
+                const node = $("caption");
+                node.className = (cls + " typing").trim();
+                for (let i = 1; i <= text.length; i++) {
+                    if (token !== captionToken) return;
+                    node.textContent = text.slice(0, i);
+                    await wait(22);
+                }
+                node.classList.remove("typing");
+            }
+
+            const seen = new Set();
+            function narrate(agent, text) {
+                if (/busy/.test(text)) return caption("Clouds cross the moon. The agents wait in the dark…");
+                if (agent === "Case Architect" && text === "started") return caption(seen.has("arch") ? "The Architect sharpens the knife and tries again…" : (seen.add("arch"), "The Architect is choosing who dies, and where…"));
+                if (agent === "Guardrail") return caption("A rule was broken. The Architect tears up the page…");
+                if (agent === "Gut Check" && text === "started") return caption("A stranger studies the faces, guessing who looks guilty…");
+                if (agent === "Gut Check" && /obvious/.test(text)) return caption("Too obvious. The Architect muddies the motives…");
+                if (agent === "Clue Writer" && text === "started") {
+                    step(1);
+                    return caption(seen.has("writer") ? "Back to the quill: the clues are rewritten…" : (seen.add("writer"), "The clues are written in candlelight, and in blood…"));
+                }
+                if (agent === "Clue Reader" && text === "started") {
+                    step(2);
+                    return caption("A second reader, who knows nothing, reads every clue…");
+                }
+                if (agent === "Clue Reader" && /misread/.test(text)) return caption("Some clues could be misread. They go back…");
+                if (agent === "Checker" && /one answer fits/.test(text)) return caption("The logic holds. Only one of them could have done it.");
+                if (agent === "Checker" && /rejected/.test(text)) return caption("Not yet: more than one of them could have done it…");
+                if (agent === "Checker" && /safety net/.test(text)) return caption("The checker finishes the last clues itself…");
+                if (agent === "Detectives") {
+                    step(3);
+                    return caption("Six detectives open the case file. How hard is it, really?");
+                }
+                if (agent.startsWith("Detective") && text === "finished") {
+                    seen.add(agent);
+                    const n = [...seen].filter((k) => k.startsWith("Detective")).length;
+                    return caption(`${n} of 6 detectives have named a killer…`);
+                }
+            }
+
+            function addActivity(agent, text, cls = "") {
+                const li = el("li", undefined, cls);
+                if (agent) li.append(el("span", agent + " ", "agent"));
+                li.append(text);
+                $("activity").append(li);
+                $("activity").scrollTop = $("activity").scrollHeight;
+            }
+
+            function startRun(params, theme) {
+                if (source) source.close();
+                seen.clear();
+                $("activity").replaceChildren();
+                $("brew-title").textContent = "";
+                hide("back-to-plan");
+                step(0);
+                resetContext();
+                drawLand(theme);
+                go("brewing");
+                caption("The moon rises. The agents gather…");
+
+                source = new EventSource("/run?" + params);
+                source.onmessage = (msg) => {
+                    const e = JSON.parse(msg.data);
+                    if (e.type === "start") runId = e.run_id;
+                    else if (e.type === "context") showContext(runId);
+                    else if (e.type === "activity") {
+                        addActivity(e.agent, e.text);
+                        narrate(e.agent, e.text);
+                    } else if (e.type === "story") {
+                        $("brew-title").textContent = e.title;
+                        caption(`${e.suspects.length} suspects. One body in ${the(e.crime_room)}. Now the clues…`);
+                    } else if (e.type === "done") {
+                        source.close();
+                        step(4);
+                        current = e.case;
+                        solution = e.solution;
+                        renderReview();
+                        go("review");
+                    } else if (e.type === "error") {
+                        source.close();
+                        addActivity("", e.message, "error");
+                        caption("The moon went dark: " + e.message, "error");
+                        show("back-to-plan");
+                    }
+                };
+                source.onerror = () => {
+                    source.close();
+                    addActivity("", "Lost the connection to the server.", "error");
+                    caption("The moon went dark: lost the connection to the server.", "error");
+                    show("back-to-plan");
+                };
+            }
+
+            function renderReview() {
+                const s = solution;
+                const c = current;
+                $("rv-title").textContent = c.title;
+                $("answer-big").replaceChildren("The killer: ", el("span", s.killer, "killer"), `, in ${the(c.crime_room)}, at ${s.murder_hour}.`);
+                $("rv-badge").replaceChildren(el("span", `asked: ${s.difficulty} · measured: ${s.measured}`, s.measured === "unsolved" ? "badge bad" : "badge"));
+                $("rv-case").replaceChildren(...caseFile(c, { host: true, herrings: s.herrings || [], auto: s.auto_clues }));
+                $("rv-truth").replaceChildren(...truth(s, c));
+                hide("link-row");
+                $("approve").disabled = false;
+                $("notes-text").value = "";
+                renderBehindTheScenes(s);
+            }
 
             function renderBehindTheScenes(s) {
-                // Mark the clues the safety net wrote
-                [...$("clues").children].forEach((li, i) => {
-                    if (s.auto_clues.includes(i + 1)) li.append(el("span", "  (added by the checker)", "meta"));
-                });
-
                 if (s.gut.odds) {
                     const odds = s.gut.odds.map((o) => `${o.suspect} ${o.percent}%`).join(" · ");
                     const verdict = s.gut.flagged ? "The first draft made the killer too obvious, so the Case Architect rebalanced the motives. " : "";
@@ -538,7 +2141,6 @@
                 } else {
                     $("gut").replaceChildren(el("span", "Skipped to save time.", "meta"));
                 }
-
                 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
                 $("rounds").replaceChildren(
                     ...s.rounds.map((r) => {
@@ -555,7 +2157,6 @@
                     }),
                     ...(s.polished ? [el("li", "Stuck detectives: " + s.polished, "meta")] : []),
                 );
-
                 const u = s.usage;
                 const head = el("tr");
                 head.append(...["Agent", "Model", "Calls", "Input", "Output", "Reasoning", "Cost"].map((h) => el("th", h)));
@@ -568,88 +2169,124 @@
                 $("usage").replaceChildren(head, ...rows);
                 $("cost-total").textContent = `$${u.cost.toFixed(3)} · ${fmt(u.input)} in, ${fmt(u.output)} out`;
                 $("timings").textContent = `Took ${u.seconds}s: ` + u.timings.map(([name, secs]) => `${name} ${secs}s`).join(", ");
-                show("rounds-box");
             }
 
-            // --- Host mode ---
+            // ================= GUESTS: the journey, one scene at a time =================
 
-            function addActivity(agent, text, cls = "") {
-                const li = el("li", undefined, cls);
-                if (agent) li.appendChild(el("span", agent + " ", "agent"));
-                li.append(text);
-                $("activity").appendChild(li);
-                $("activity").scrollTop = $("activity").scrollHeight;
-            }
-
-            function setBusy(busy) {
-                for (const id of ["run", "approve", "revise"]) $(id).disabled = busy;
-            }
-
-            function startRun(params) {
-                if (source) source.close();
-                $("activity").replaceChildren();
-                hide("case", "solution", "host", "link-row", "rounds-box");
-                show("activity-box");
-                $("status").textContent = "running";
-                setBusy(true);
-                resetContext();
-
-                source = new EventSource("/run?" + params);
-                source.onmessage = (msg) => {
-                    const event = JSON.parse(msg.data);
-                    if (event.type === "start") runId = event.run_id;
-                    else if (event.type === "context") showContext(runId);
-                    else if (event.type === "activity") addActivity(event.agent, event.text);
-                    else if (event.type === "done") {
-                        renderCase(event.case);
-                        renderSolution(event.solution, true);
-                        $("notes-text").value = "";
-                        show("host", "for-host");
-                        finish("ready for your review");
-                    } else if (event.type === "error") {
-                        addActivity("", event.message, "error");
-                        finish("failed");
-                    }
-                };
-                source.onerror = () => {
-                    addActivity("", "Lost the connection to the server.", "error");
-                    finish("failed");
-                };
-            }
-
-            function finish(message) {
-                $("status").textContent = message;
-                setBusy(false);
-                source.close();
-            }
-
-            function hostMode() {
-                show("plan");
-                $("minds").addEventListener("click", () => {
-                    const on = document.body.classList.toggle("show-minds");
-                    $("minds").textContent = on ? "Hide the agents' minds" : "Show the agents' minds (spoilers)";
+            const kick = (t) => el("p", t, "kicker");
+            function staggered(nodes, start = 0.4, every = 1.2) {
+                nodes.forEach((n, i) => {
+                    n.classList.add("later");
+                    n.style.animationDelay = start + i * every + "s";
                 });
-                $("task").addEventListener("submit", (e) => {
-                    e.preventDefault();
-                    startRun(new URLSearchParams({ theme: $("theme").value.trim(), elements: $("elements").value.trim(), difficulty: $("difficulty").value }));
-                });
-                $("revise").addEventListener("click", () => {
-                    startRun(new URLSearchParams({ revise: runId, notes: $("notes-text").value.trim() }));
-                });
-                $("approve").addEventListener("click", async () => {
-                    const res = await fetch("/approve?" + new URLSearchParams({ run_id: runId }), { method: "POST" });
-                    if (!res.ok) return addActivity("", "Couldn't approve: " + (await res.text()), "error");
-                    const { guest_id } = await res.json();
-                    $("link").value = `${location.origin}/?case=${guest_id}`;
-                    show("link-row");
-                });
-                $("copy").addEventListener("click", () => {
-                    navigator.clipboard.writeText($("link").value);
-                    $("copy").textContent = "Copied";
-                });
+                return (start + nodes.length * every + 1) * 1000;
             }
-
-            // --- Guest mode ---
+            const SCENES = [
+                async (c, n) => {
+                    const big = el("p", "", "big");
+                    const p = el("p", "", "prose");
+                    n.append(kick("You have been invited to a murder"), big, p);
+                    if (c.title.length > 70) big.classList.add("long");
+                    await type(big, c.title, 55);
+                    await type(p, c.setting);
+                },
+                async (c, n) => {
+                    const p = el("p", "", "prose");
+                    n.append(kick("What happened tonight"), p);
+                    await type(p, c.intro, 22);
+                },
+                async (c, n) => {
+                    const art = el("div");
+                    art.innerHTML = OUTLINE;
+                    const big = el("p", "", "big");
+                    const p = el("p", "", "prose");
+                    n.append(kick("The victim"), art, big, p);
+                    if (c.victim.length > 70) big.classList.add("long");
+                    await type(big, c.victim, 34);
+                    await type(p, `Found in ${the(c.crime_room)}: ${c.method}. It happened at ${c.hours.slice(0, -1).join(", ")} or ${c.hours.at(-1)}.`);
+                },
+                async (c, n) => {
+                    const big = el("p", "", "big");
+                    const row = el("div", undefined, "lanterns");
+                    n.append(kick("The places"), big, row);
+                    await type(big, `${c.places.length} rooms. One of them is a grave.`, 45);
+                    const boxes = c.places.map((p) => {
+                        const crime = p === c.crime_room;
+                        const source = p === c.weapon_source;
+                        const box = el("div", undefined, "lantern" + (crime ? " grave" : ""));
+                        box.innerHTML = lantern(crime ? "#e0201a" : source ? "#ff8b3d" : "#f2c46b");
+                        box.append(el("b", p));
+                        if (crime) box.append(el("small", "where the body was found"));
+                        else if (source) box.append(el("small", `where the ${c.weapon} came from`));
+                        return box;
+                    });
+                    row.append(...boxes);
+                    await pause(staggered(boxes, 0.2, 0.9));
+                },
+                async (c, n) => {
+                    const big = el("p", "", "big");
+                    const row = el("div", undefined, "figures");
+                    n.append(kick("The suspects"), big, row);
+                    await type(big, "One of them is lying.", 60);
+                    const people = c.suspects.map((s, i) => {
+                        const box = el("div", undefined, "figure");
+                        box.innerHTML = figure(i);
+                        box.append(el("b", s.name), el("small", s.description), el("em", "Motive: " + s.motive));
+                        return box;
+                    });
+                    row.append(...people);
+                    await pause(staggered(people, 0.2, 1.3));
+                },
+                async (c, n) => {
+                    const p = el("p", "", "prose");
+                    const big = el("p", "", "big");
+                    n.append(kick("What everyone knows"), p, big);
+                    await type(p, c.rules, 20);
+                    await type(big, `${c.clues.length} clues wait in the dark. Find the killer, and the hour, before dawn.`, 40);
+                },
+            ];
+            let sceneAt = 0;
+            async function playScene(i) {
+                sceneAt = i;
+                hurry = false;
+                hide("next-btn");
+                $("dots").replaceChildren(...SCENES.map((_, k) => el("i", undefined, k <= i ? "on" : "")));
+                const old = $("stage").firstElementChild;
+                if (old) {
+                    old.classList.add("leaving");
+                    await wait(800);
+                }
+                const node = el("div", undefined, "scene");
+                $("stage").replaceChildren(node);
+                $("land").style.transform = `translateX(-${Math.min(i * 8, 46)}vw)`;
+                await SCENES[i](current, node);
+                if (sceneAt !== i) return;
+                node.querySelectorAll(".later").forEach((x) => (x.style.animationDelay = "0s"));
+                const last = i === SCENES.length - 1;
+                $("next-btn").textContent = last ? "Let's solve!" : "Next";
+                $("next-btn").classList.toggle("solve", last);
+                show("next-btn");
+                $("next-btn").focus({ preventScroll: true });
+            }
+            function nextScene() {
+                if ($("next-btn").classList.contains("hidden")) return;
+                if (sceneAt === SCENES.length - 1) return startSolving();
+                playScene(sceneAt + 1);
+            }
+            function startSolving() {
+                $("solve-case").replaceChildren(...caseFile(current));
+                buildGrid(current);
+                $("accuse-hour").replaceChildren(...current.hours.map((h) => el("option", h)));
+                $("accuse-buttons").replaceChildren(
+                    ...current.suspects.map((s) => {
+                        const b = el("button", "Accuse " + s.name, "btn");
+                        b.type = "button";
+                        b.addEventListener("click", () => accuse(s.name));
+                        return b;
+                    }),
+                );
+                go("solve");
+            }
 
             function buildGrid(c) {
                 const top = el("tr");
@@ -683,43 +2320,94 @@
             }
 
             async function accuse(name) {
-                document.querySelectorAll("#accuse-buttons button").forEach((b) => (b.disabled = true));
                 const hour = $("accuse-hour").value;
-                const res = await fetch("/accuse?" + new URLSearchParams({ id: caseId, suspect: name, hour }));
+                const res = await fetch("/accuse?" + new URLSearchParams({ id: caseId, suspect: name || "", hour }));
+                if (!res.ok) return alert("This case has vanished. The host may need to write it again.");
                 const r = await res.json();
-                const verdict =
-                    r.who && r.when ? `Yes. ${r.killer}, at ${r.murder_hour}.`
-                    : r.who ? `Right killer, wrong hour: it was ${r.murder_hour}.`
-                    : `No. You accused ${name} at ${hour}.`;
-                $("verdict").textContent = verdict;
-                $("verdict").className = r.who && r.when ? "right" : "wrong";
-                renderSolution(r, false);
-                $("solution").scrollIntoView({ behavior: "smooth" });
+                $("verdict").textContent = !name
+                    ? `You didn't name anyone. It was ${r.killer}, at ${r.murder_hour}.`
+                    : r.who && r.when
+                      ? `You were right. ${r.killer} did it, at ${r.murder_hour}.`
+                      : r.who
+                        ? `Right killer, wrong hour. ${r.killer} struck at ${r.murder_hour}.`
+                        : `You accused ${name}. The killer walks free.`;
+                $("verdict").className = name && r.who && r.when ? "right" : "wrong";
+                $("reveal-truth").replaceChildren(...truth(r, current));
+                go("reveal");
             }
 
-            async function guestMode() {
-                const res = await fetch("/case?" + new URLSearchParams({ id: caseId }));
-                if (!res.ok) {
-                    const box = $("case");
-                    box.replaceChildren(el("p", "This case doesn't exist, or the host hasn't approved it yet.", "empty"));
-                    return show("case");
-                }
-                const c = await res.json();
-                renderCase(c);
-                buildGrid(c);
-                $("accuse-hour").replaceChildren(...c.hours.map((h) => el("option", h)));
-                $("accuse-buttons").replaceChildren(
-                    ...c.suspects.map((s) => {
-                        const b = el("button", "Accuse " + s.name);
-                        b.addEventListener("click", () => accuse(s.name));
-                        return b;
-                    }),
-                );
-                show("notes", "accuse");
-            }
+            // ================= Wiring =================
 
-            if (caseId) guestMode();
-            else hostMode();
+            if (isHost) {
+                type($("tagline"), "Somewhere tonight, someone won't see the morning. Write the case; the agents prove there's only one answer.", 30);
+                $("dare").addEventListener("click", () => go("plan"));
+                $("task").addEventListener("submit", (e) => {
+                    e.preventDefault();
+                    const theme = $("theme").value.trim();
+                    const elements = $("elements").value.trim();
+                    const difficulty = document.querySelector('input[name="difficulty"]:checked').value;
+                    startRun(new URLSearchParams({ theme, elements, difficulty }), theme);
+                });
+                $("back-to-plan").addEventListener("click", () => go("plan"));
+                $("new-case").addEventListener("click", () => go("plan"));
+                $("revise").addEventListener("click", () => {
+                    const notes = $("notes-text").value.trim();
+                    startRun(new URLSearchParams({ revise: runId, notes }), current.setting + " " + current.title);
+                });
+                $("approve").addEventListener("click", async () => {
+                    $("approve").disabled = true;
+                    const res = await fetch("/approve?" + new URLSearchParams({ run_id: runId }), { method: "POST" });
+                    if (!res.ok) {
+                        $("approve").disabled = false;
+                        return alert("Couldn't approve: " + (await res.text()));
+                    }
+                    const { guest_id } = await res.json();
+                    const link = `${location.origin}/?case=${guest_id}`;
+                    $("link").value = link;
+                    $("open-guest").href = link;
+                    show("link-row");
+                });
+                $("copy").addEventListener("click", () => {
+                    navigator.clipboard.writeText($("link").value);
+                    $("copy").textContent = "Copied";
+                });
+                $("minds").addEventListener("click", () => {
+                    const on = document.body.classList.toggle("show-minds");
+                    $("minds").textContent = on ? "Hide the agents' minds" : "Show the agents' minds (spoilers)";
+                    if (on) showContext(runId);
+                });
+            } else {
+                $("title-kicker").textContent = "You have been invited to a murder";
+                type($("tagline"), "Someone at this party won't see the morning. Read the case. Study the clues. Name the killer before dawn.", 30);
+                const ready = fetch("/case?" + new URLSearchParams({ id: caseId })).then((r) => (r.ok ? r.json() : null));
+                ready.then((c) => c && drawLand(c.setting + " " + c.title));
+                $("dare").addEventListener("click", async () => {
+                    const c = await ready;
+                    if (!c) {
+                        $("title-error").textContent = "This case doesn't exist, or the host hasn't approved it yet.";
+                        return show("title-error");
+                    }
+                    current = c;
+                    go("journey");
+                    playScene(0);
+                });
+                $("stage").addEventListener("click", () => (hurry = true)); // impatient? finish the words now
+                $("next-btn").addEventListener("click", nextScene);
+                $("skip").addEventListener("click", () => {
+                    sceneAt = -1;
+                    hurry = true;
+                    startSolving();
+                });
+                document.addEventListener("keydown", (e) => {
+                    if (document.body.dataset.screen !== "journey") return;
+                    if (["Enter", " ", "ArrowRight"].includes(e.key)) {
+                        e.preventDefault();
+                        if ($("next-btn").classList.contains("hidden")) hurry = true;
+                        else nextScene();
+                    }
+                });
+                $("give-up").addEventListener("click", () => accuse(null));
+            }
         </script>
     </body>
 </html>
