@@ -199,29 +199,53 @@ async def follows_the_rules(ctx: RunContextWrapper[Game], agent: Agent, bp: Blue
     return GuardrailFunctionOutput(output_info=problems, tripwire_triggered=bool(problems))
 
 def architect_instructions(ctx: RunContextWrapper[Game], agent: Agent) -> str:
-    """Dynamic instructions: the number of suspects depends on the difficulty the host picked."""
-    n = mystery.LEVELS[ctx.context.difficulty]["suspects"]
+    """Dynamic instructions: the number of suspects and rooms, the map and the liar depend on the
+    difficulty the host picked."""
+    difficulty = ctx.context.difficulty
+    level = mystery.LEVELS[difficulty]
+    n, p = level["suspects"], level["places"]
+    lo, hi = level["doors"]
+    doors = f"exactly {lo}" if lo == hi else f"{lo} to {hi}"
+    liar = (
+        """
+
+This is a hard case, so one suspect is a liar: everything they say to the guests will be false.
+Name them in liar. It can be the killer, or an innocent lying to hide their secret (that's more
+devious). Everyone else tells the truth."""
+        if level["liar"]
+        else "\n\nLeave liar empty: on this level nobody lies."
+    )
     return f"""\
 You design a murder mystery for a party host to play with friends. You write the case the guests
 see, and the truth only the host sees.
 
-The case: exactly {n} suspects, {mystery.PLACES} places and {mystery.HOURS} consecutive hours.
 The victim is always a person named Moon (a first name, last name or nickname, e.g. "Luna
 Moon", "Moon Castellane", "old Mr. Moon"): the game is called Goodnight Moon. No suspect is named
-Moon. Give suspects names that are easy to tell apart. Every suspect gets a believable motive and a
-secret: something embarrassing they're hiding that isn't the murder. Atmospheric and a little
-eerie, but no gore.
+Moon.
+
+The case: exactly {n} suspects, exactly {p} places and {mystery.HOURS} consecutive hours. Give
+suspects names that are easy to tell apart. Every suspect gets a believable motive and a secret:
+something embarrassing they're hiding that isn't the murder. Atmospheric and a little eerie, but
+no gore.
+
+The map: list the doors, the pairs of places joined directly ({doors} doors). Every place must be
+reachable, but not every pair joined: the map is a clue, because a suspect can only stay put or
+go through one door each hour. Shape it to the setting (a corridor of rooms in a line, a ring
+around a courtyard, a hub with rooms off it). Design the map before the timeline.
 
 The rules the guests are told, which your truth must follow:
 - Each hour, every suspect was in exactly one place; two suspects can share a place.
+- Between one hour and the next, a suspect stays put or moves through one door. Check every step
+  of every timeline against your doors.
 - The murder happened in the crime room during one of the hours, and at that hour the killer was
   the only suspect in the crime room.
 - The weapon came from the weapon source, a different place, so the killer was there at some
   earlier hour. So the murder is never in the first hour.
 
 Make it a real puzzle: the innocent should visit the crime room and the weapon source at other
-hours, so being there once isn't proof. Don't make the killer the suspect with the most obvious
-motive: give at least two others motives that are just as strong.
+hours, and pass through the same doors as the killer, so being somewhere once isn't proof. Don't
+make the killer the suspect with the most obvious motive: give at least two others motives that
+are just as strong.{liar}
 
 The host may name things the case must include. Use each one somewhere in the case: a suspect, a
 place, the weapon, or the story. If one is a twin, the twin is a character like any other: never
@@ -243,7 +267,7 @@ architect = Agent(
 
 class Odds(BaseModel):
     suspect: str
-    percent: int = Field(description="0 to 100. All four add up to 100.")
+    percent: int = Field(description="0 to 100. All of them add up to 100.")
 
 
 class Hunch(BaseModel):
@@ -268,8 +292,9 @@ like a typical guest would, going on who seems most suspicious.""",
 clue_writer = Agent(
     name="Clue Writer",
     instructions=f"""\
-You write the clues for a murder mystery. You know the truth; the guests only get your clues and
-the case's rules.
+You write the clues for a murder mystery. You know the truth; the guests only get your clues, the
+map and the case's rules. Your job is to give them as little as possible that still lets a careful
+guest work out exactly one answer: each fact should unlock others that you never state.
 
 Each clue states one fact, in one of these kinds. Fill in only the fields the kind uses, spelled
 exactly as in the case, and leave the rest empty:
@@ -287,30 +312,41 @@ exactly as in the case, and leave the rest empty:
 - murder_not_at (hour): the murder didn't happen during that hour.
 - murder_before (hour) / murder_after (hour): the murder happened before or after that hour.
 
-text is what the guests read: one or two sentences in the story's voice. It can make guests infer
-the fact ("Rosa's boots were bone dry when she came in from the storm at ten"), but a careful
-reader must reach exactly your fact and nothing more. A second reader, who sees only the text,
-will check that.
+speaker: a clue is either evidence and witnesses who aren't suspects (speaker empty, always true),
+or a suspect's own statement (speaker = that suspect: "Bo swears he never left the cellar"). The
+text must make clear who is speaking. Murder-time clues are always evidence.
+
+text is what the guests read: one or two sentences in the story's voice. Prefer clues guests must
+think about: "Rosa's boots were bone dry when she came in from the storm at ten" rather than "Rosa
+was inside at ten". But a careful reader must reach exactly your fact and nothing more. A second
+reader, who sees only the text, will check that.
+
+Make the guests deduce. Good clues lean on each other and on the map:
+- The map: a suspect seen in the Cellar at 9 and the Attic at 11, with only the Hall between
+  them, was in the Hall at 10. Nobody says so: the guests work it out.
+- The weapon rule: a suspect who never visited the weapon source before the murder can't be the
+  killer. That makes never_at, visited and stayed powerful.
+- Chains: "Ada and Bo were together at 10" plus "Bo never left the library" places Ada.
 
 Rules a checker enforces:
-- Every clue is true.
-- As many clues and red herrings as the difficulty asks for (you'll be told).
-- Together, the clues rule out every (killer, murder hour) pair but the true one.
-- On medium, no clue decides the case on its own. On hard, no two clues do either.
+- Every clue is true, except the liar's statements (hard only), which are all false.
+- No clue says outright where the killer was at the murder hour.
+- The number of clues, red herrings and clues of kind at stays within the difficulty's limits
+  (you'll be told), and on medium and hard there are no murder-time clues.
+- Together, the clues and the map rule out every (killer, murder hour) pair but the true one.
+- No clue decides the case on its own; on hard, no two do either.
+- After checking, clues the case doesn't need are dropped, so don't pad.
 
 Red herrings: a red herring is a true clue that makes an innocent suspect look guilty. It puts them
 in the crime room or the weapon source at some hour (kind at, visited or at_either), so guests
-suspect them, but it proves nothing. Mark it herring=true. Never about the killer. Write it like
-any other clue: the text must not hint that it's a red herring.
+suspect them, but it proves nothing. Mark it herring=true. Never about the killer, never said by
+the liar. Write it like any other clue: the text must not hint that it's a red herring.
 
-Remember the weapon rule: a suspect who never visited the weapon source before the murder can't
-be the killer. That makes never_at, visited and stayed powerful.
-
-Difficulty:
-- easy: mostly at/not_at about the crime room, and plain murder-time clues. No red herrings needed.
-- medium: a mix. Some suspects can only be cleared by combining two clues.
-- hard: mostly together/apart/alone/stayed/moved and inferences in the prose. Clearing a suspect,
-  or pinning the hour, takes chaining several clues.""",
+The liar (hard only): you'll be told who it is. Give them at least {mystery.LIAR_STATEMENTS} statements,
+each one false, and give at least {mystery.SPEAKERS} suspects statements in all, so the liar doesn't stand
+out. Their lies must be catchable: include evidence (no speaker) that contradicts at least one of
+them, so a careful guest can work out who's lying and then ignore everything they said. Lies
+should sound as confident as the truth.""",
     model=LitellmModel(model=MAIN_MODEL, api_key="unused"),
     model_settings=SETTINGS,
     output_type=ClueSet,
@@ -326,7 +362,11 @@ You check a murder mystery's clues for clarity. For each clue, say which single 
 using the kinds and fields in the list you're given. Use only what the text says, or what a careful
 reader would certainly infer from it. Be strict: if a clue could reasonably mean two different
 things, or states nothing for certain, use kind 'unclear'. Spell names, places and hours exactly
-as given.""",
+as given.
+
+If the clue is a suspect's own claim ("Bo swears he never left the cellar"), put that suspect in
+speaker and the fact they claim in the fields. If it's evidence or a witness who isn't a suspect,
+leave speaker empty.""",
     model=LitellmModel(model=SECOND_MODEL, api_key="unused"),
     model_settings=SETTINGS,
     output_type=Reading,
@@ -346,9 +386,10 @@ class Accusation(BaseModel):
 detective = Agent(
     name="Detective",
     instructions="""\
-You're a detective. Solve the case using only the case file's rules and clues: motives are not
-evidence. Work out who did it and when, by elimination. Spell the name and hour exactly as the
-case file does.""",
+You're a detective. Solve the case using only the case file's rules, map and clues: motives are not
+evidence. Work out who did it and when, by elimination. Use the map: a suspect can only stay put
+or go through one door each hour. If the rules say someone is lying, work out who first: their
+statements are all false. Spell the name and hour exactly as the case file does.""",
     model=LitellmModel(model=DETECTIVE_MODEL, api_key="unused"),
     model_settings=SETTINGS,
     output_type=Accusation,
@@ -358,7 +399,7 @@ case file does.""",
 # --- Prompts ---
 
 
-def case_file(bp: Blueprint, clues: list[Clue]) -> str:
+def case_file(bp: Blueprint, clues: list[Clue], difficulty: str) -> str:
     """Everything the guests and the detectives get. No secrets."""
     case = bp.case
     suspects = "\n".join(f"- {s.name}: {s.description} Motive: {s.motive}" for s in case.suspects)
@@ -373,13 +414,16 @@ The victim: {case.victim}
 Found in the {case.crime_room}: {case.method}. It happened at {", ".join(case.hours[:-1])} or {case.hours[-1]}.
 
 ## Rules
-{mystery.rules(case)}
+{mystery.rules(case, difficulty)}
 
 ## Suspects
 {suspects}
 
 ## Places
 {", ".join(case.places)}
+
+## Map (doors)
+{chr(10).join(f"- {d.place} <-> {d.place2}" for d in case.doors)}
 
 ## Clues
 {numbered}"""
@@ -397,6 +441,7 @@ def reader_prompt(bp: Blueprint, clues: list[Clue]) -> str:
     kinds = "\n".join(f"- {k} ({', '.join(f)})" for k, f in mystery.FIELDS.items())
     numbered = "\n".join(f"{n}. {c.text}" for n, c in enumerate(clues, 1))
     return (
+        "Fill speaker only for a suspect's own claim.\n"
         f"Suspects: {', '.join(s.name for s in case.suspects)}\nPlaces: {', '.join(case.places)}\n"
         f"Hours: {', '.join(case.hours)}\n\nFact kinds (fields):\n{kinds}\n\nClues:\n{numbered}"
     )
@@ -485,7 +530,15 @@ def game_killer(bp: Blueprint) -> str:
 def level_brief(difficulty: str) -> str:
     level = mystery.LEVELS[difficulty]
     lo, hi = level["clues"]
-    return f"Write {lo} to {hi} clues, including at least {level['herrings']} red herrings."
+    lines = [
+        f"Write {lo} to {hi} clues, including at least {level['herrings']} red herrings.",
+        f"At most {level['max_at']} clue(s) of kind at, not counting red herrings"
+        + (" or statements." if level["liar"] else "."),
+        "No single clue may decide the case." if level["min_proof"] == 2 else "No one or two clues may decide the case: it takes chains of three or more.",
+    ]
+    if not level["murder_clues"]:
+        lines.append("No murder-time clues: guests must work out the hour from where everyone was.")
+    return " ".join(lines)
 
 
 async def write_clues(game: Game) -> list[Clue]:
@@ -496,10 +549,11 @@ async def write_clues(game: Game) -> list[Clue]:
     since = time.monotonic()
     bp = game.blueprint
     secret = "\n".join(f"- {line}" for line in mystery.describe(bp))
+    liar = f"\nThe liar: {bp.truth.liar}. Every statement they make must be false." if bp.truth.liar.strip() else ""
     prompt = (
-        f"{bp.case.model_dump_json(indent=2)}\n\nRules the guests know: {mystery.rules(bp.case)}\n\n"
+        f"{bp.case.model_dump_json(indent=2)}\n\nRules the guests know: {mystery.rules(bp.case, game.difficulty)}\n\n"
         f"The truth (secret):\n{secret}\n"
-        f"The killer: {game.killer}, at {game.murder_hour}.\n\n"
+        f"The killer: {game.killer}, at {game.murder_hour}.{liar}\n\n"
         f"Difficulty: {game.difficulty}. {level_brief(game.difficulty)}"
     )
     last: list[Clue] = []
@@ -508,10 +562,13 @@ async def write_clues(game: Game) -> list[Clue]:
         if round_ > 1 and game.remaining() < DETECTIVE_RESERVE + 40:
             game.hooks.activity("Checker", "short on time: finishing the case with the safety net")
             break
+        # The writer may think as long as the budget allows: a hard case with a liar takes a while
+        limit = max(CALL_LIMIT, game.remaining() - DETECTIVE_RESERVE - 10)
         try:
-            result = await run_agent(game, clue_writer, prompt, MAIN_MODEL)
-        except OutOfTime:
-            break
+            result = await run_agent(game, clue_writer, prompt, MAIN_MODEL, limit=limit)
+        except OutOfTime as e:
+            game.hooks.activity("Clue Writer", f"round {round_}: {e}")
+            continue  # the next round checks whether there's still time
         clues = result.final_output.clues
         report = mystery.verify(bp, clues, game.difficulty)
         misread: dict[int, str] = {}
@@ -523,6 +580,7 @@ async def write_clues(game: Game) -> list[Clue]:
 
         if report["valid"] and not misread:
             game.hooks.activity("Checker", f"round {round_}: one answer fits, and every clue reads as intended")
+            clues = trimmed(game, clues)
             game.stage("clues", since)
             return clues
         if not report["valid"]:
@@ -536,12 +594,23 @@ async def write_clues(game: Game) -> list[Clue]:
 
     # The safety net: drop clues the reader misread, keep the true ones, add plain clues until one answer is left
     keep = [c for n, c in enumerate(last, 1) if n not in last_misread]
-    clues, added = mystery.complete(bp, keep)
+    clues, added = mystery.complete(bp, keep, game.difficulty)
+    extra = [clues[n - 1] for n in added]
+    clues = trimmed(game, clues)
+    added = [n for n, c in enumerate(clues, 1) if any(c is x for x in extra)]
     game.auto_clues = added
     game.rounds.append({"round": len(game.rounds) + 1, "clues": len(clues), "problems": [], "safety_net": len(added)})
     game.hooks.activity("Checker", f"kept {len(clues) - len(added)} good clues and added {len(added)} plain ones: exactly one answer fits")
     game.stage("clues", since)
     return clues
+
+
+def trimmed(game: Game, clues: list[Clue]) -> list[Clue]:
+    """Drop the clues the case doesn't need: guests get the least that still solves it."""
+    out = mystery.trim(game.blueprint, clues, game.difficulty)
+    if len(out) < len(clues):
+        game.hooks.activity("Checker", f"dropped {len(clues) - len(out)} clue(s) the case didn't need")
+    return out
 
 
 async def read_back(game: Game, bp: Blueprint, clues: list[Clue]) -> dict[int, str]:
@@ -594,7 +663,7 @@ async def interrogate(game: Game, effort: str, attempt: int, file: str) -> dict:
 async def investigate(game: Game) -> None:
     """Six detectives work the case: three efforts, ATTEMPTS each, AT_ONCE at a time."""
     since = time.monotonic()
-    file = case_file(game.blueprint, game.clues)
+    file = case_file(game.blueprint, game.clues, game.difficulty)
     game.hooks.activity("Detectives", f"{len(EFFORTS) * ATTEMPTS} detectives are working the case")
     gate = asyncio.Semaphore(AT_ONCE)
 
@@ -627,13 +696,14 @@ def score(detectives: list[dict]) -> tuple[list[dict], str]:
             }
         )
     by = {s["effort"]: s for s in summary}
-    # How little thinking still solves it: a quick read every time, sometimes, or never
-    if by["low"]["pass^k"]:
-        difficulty = "easy"  # a quick read cracks it, every time
-    elif by["low"]["pass@k"]:
-        difficulty = "medium"  # a quick read cracks it, sometimes
-    elif by["medium"]["pass@k"] or by["high"]["pass@k"]:
-        difficulty = "hard"  # a quick read never does: it takes more reasoning
+    # How little thinking still solves it. Low effort does no reasoning at all, and with the map
+    # that rarely solves anything, so it only counts when it's right every time.
+    if by["low"]["pass^k"] or by["medium"]["pass^k"]:
+        difficulty = "easy"  # some thought cracks it, every time
+    elif by["medium"]["pass@k"] or by["high"]["pass^k"]:
+        difficulty = "medium"  # some thought cracks it sometimes; real thought always does
+    elif by["high"]["pass@k"]:
+        difficulty = "hard"  # only the most thought cracks it, and not always
     else:
         difficulty = "unsolved"  # provably solvable, but no detective got it
     return summary, difficulty
@@ -660,6 +730,7 @@ async def polish(game: Game) -> None:
     report = mystery.verify(game.blueprint, clues, game.difficulty)
     misread = await read_back(game, game.blueprint, clues) if report["valid"] else {}
     game.rounds.append({"round": len(game.rounds) + 1, "clues": len(clues), "problems": report["problems"] + list(misread.values()), "retry": True})
+    clues = trimmed(game, clues) if report["valid"] and not misread else clues
     if not report["valid"] or misread:
         game.polished = "tried once more, but the new clues didn't pass: kept the originals"
         game.stage("retry", since)
@@ -685,6 +756,7 @@ def story_event(bp: Blueprint) -> dict:
         "crime_room": c.crime_room,
         "weapon_source": c.weapon_source,
         "places": c.places,
+        "doors": [[d.place, d.place2] for d in c.doors],
         "suspects": [{"name": x.name, "description": x.description} for x in c.suspects],
     }
 
@@ -761,10 +833,12 @@ def public_case(game: Game) -> dict:
         "weapon_source": case.weapon_source,
         "crime_room": case.crime_room,
         "places": case.places,
+        "doors": [[d.place, d.place2] for d in case.doors],
         "hours": case.hours,
+        "difficulty": game.difficulty,
         "suspects": [s.model_dump(exclude={"secret"}) for s in case.suspects],
         "clues": [c.text for c in game.clues],
-        "rules": mystery.rules(case),
+        "rules": mystery.rules(case, game.difficulty),
     }
 
 
@@ -777,6 +851,7 @@ def solution(game: Game, host: bool) -> dict:
     out = {
         "killer": game.killer,
         "murder_hour": game.murder_hour,
+        "liar": bp.truth.liar.strip(),
         "how_it_happened": bp.truth.how_it_happened,
         "timeline": [{"suspect": s.name, "places": where[s.name]} for s in bp.case.suspects],
         "secrets": [{"suspect": s.name, "secret": s.secret} for s in bp.case.suspects],

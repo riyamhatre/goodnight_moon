@@ -1335,6 +1335,110 @@
                 font-style: italic;
                 color: #ff9a80;
             }
+            /* The map: rooms, and the doors between them */
+            .map {
+                position: relative;
+                width: min(620px, 100%);
+                height: 19rem;
+                margin: 1.6rem auto 0;
+            }
+            .map:not(.compact) {
+                margin-bottom: 1.4rem;
+            }
+            .map.compact {
+                height: 14rem;
+                margin-top: 0.6rem;
+            }
+            .map.compact .room {
+                transform: translate(-50%, -8px); /* the dot sits on the point */
+            }
+            .map svg.doors {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                overflow: visible;
+            }
+            .map .doors line {
+                stroke: #b3120c;
+                stroke-width: 3;
+                stroke-dasharray: 7 6;
+                filter: drop-shadow(0 0 4px #ff2a14);
+                animation: seep 2.4s linear infinite;
+            }
+            @keyframes seep {
+                to {
+                    stroke-dashoffset: -26;
+                }
+            }
+            .room {
+                position: absolute;
+                transform: translate(-50%, -36px); /* the lantern's flame sits on the point */
+                width: 8rem;
+                text-align: center;
+            }
+            .room .lantern {
+                width: auto;
+            }
+            .room .lantern svg {
+                width: 34px;
+                height: 60px;
+            }
+            .room .lantern b {
+                font-size: 1rem;
+                text-shadow: 0 0 6px #000, 0 0 12px #000;
+            }
+            .room .lantern small {
+                font-size: 0.82rem;
+                text-shadow: 0 0 6px #000;
+            }
+            .room-dot {
+                width: 16px;
+                height: 16px;
+                margin: 0 auto 0.25rem;
+                border-radius: 50%;
+                background: #f2c46b;
+                box-shadow: 0 0 12px #f2c46b;
+            }
+            .room.crime .room-dot {
+                background: #e0201a;
+                box-shadow: 0 0 14px #ff2a14;
+            }
+            .room.source .room-dot {
+                background: #ff8b3d;
+                box-shadow: 0 0 12px #ff8b3d;
+            }
+            .room .label {
+                display: inline-block;
+                padding: 0.1rem 0.4rem;
+                background: rgba(8, 2, 3, 0.85);
+                border-radius: 4px;
+                font-family: var(--type);
+                font-size: 0.9rem;
+                line-height: 1.2;
+            }
+            .room .label small {
+                display: block;
+                font-family: var(--read);
+                font-style: italic;
+                font-size: 0.78rem;
+                color: #ff9a80;
+            }
+            .map-note {
+                margin-top: 0.4rem;
+                text-align: center;
+            }
+            @media (max-width: 560px) {
+                .map {
+                    height: 17rem;
+                }
+                .room {
+                    width: 6rem;
+                }
+                .room .label {
+                    font-size: 0.78rem;
+                }
+            }
             .figures {
                 display: flex;
                 flex-wrap: wrap;
@@ -1572,9 +1676,9 @@
                 <fieldset>
                     <label>How cruel?</label>
                     <div class="levels">
-                        <label class="level"><input type="radio" name="difficulty" value="easy" /><span><b>Easy</b>4 suspects. Clues say what they mean.</span></label>
-                        <label class="level"><input type="radio" name="difficulty" value="medium" checked /><span><b>Medium</b>5 suspects, 2 red herrings. Some clues only work together.</span></label>
-                        <label class="level"><input type="radio" name="difficulty" value="hard" /><span><b>Hard</b>6 suspects, 3 red herrings. Chains of 3 clues or more.</span></label>
+                        <label class="level"><input type="radio" name="difficulty" value="easy" /><span><b>Easy</b>3 suspects, 3 rooms. A map and a few clues that point the way.</span></label>
+                        <label class="level"><input type="radio" name="difficulty" value="medium" checked /><span><b>Medium</b>4 suspects, 4 rooms, a red herring. No clue works alone; you'll find the hour yourself.</span></label>
+                        <label class="level"><input type="radio" name="difficulty" value="hard" /><span><b>Hard</b>5 suspects, 5 rooms, 2 red herrings, and one suspect lies. Chains of 3 clues or more.</span></label>
                     </div>
                 </fieldset>
                 <div class="go">
@@ -1897,6 +2001,56 @@
                     <path d="M8 60 H36 L32 68 H12Z" fill="#2a1212"/>
                 </svg>`;
             }
+            // The map: rooms in a line (if the doors make one) or around an oval, joined by bleeding doors
+            function mapLayout(c) {
+                const n = c.places.length;
+                const degree = c.places.map((p) => (c.doors || []).filter((d) => d.includes(p)).length);
+                const isLine = (c.doors || []).length === n - 1 && Math.max(...degree) <= 2;
+                if (isLine) {
+                    const order = [c.places[degree.indexOf(1)]];
+                    while (order.length < n) {
+                        const next = c.doors.map((d) => (d[0] === order.at(-1) ? d[1] : d[1] === order.at(-1) ? d[0] : null)).find((p) => p && !order.includes(p));
+                        if (!next) break;
+                        order.push(next);
+                    }
+                    if (order.length === n) return Object.fromEntries(order.map((p, i) => [p, [12 + (76 * i) / (n - 1), i % 2 ? 60 : 24]]));
+                }
+                return Object.fromEntries(c.places.map((p, i) => {
+                    const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+                    return [p, [50 + 38 * Math.cos(a), 46 + 32 * Math.sin(a)]];
+                }));
+            }
+            function mapView(c, { compact = false } = {}) {
+                const at = mapLayout(c);
+                const box = el("div", undefined, "map" + (compact ? " compact" : ""));
+                const lines = (c.doors || []).map(([a, b]) => `<line x1="${at[a][0]}" y1="${at[a][1]}" x2="${at[b][0]}" y2="${at[b][1]}" vector-effect="non-scaling-stroke"/>`);
+                box.innerHTML = `<svg class="doors" viewBox="0 0 100 100" preserveAspectRatio="none">${lines.join("")}</svg>`;
+                const rooms = c.places.map((p) => {
+                    const crime = p === c.crime_room;
+                    const source = p === c.weapon_source;
+                    const room = el("div", undefined, "room" + (crime ? " crime" : source ? " source" : ""));
+                    room.style.left = at[p][0] + "%";
+                    room.style.top = at[p][1] + "%";
+                    const inner = el("div");
+                    const note = crime ? "the body" : source ? `the ${c.weapon}` : "";
+                    if (compact) {
+                        const label = el("span", p, "label");
+                        if (note) label.append(el("small", note));
+                        inner.append(el("div", undefined, "room-dot"), label);
+                    } else {
+                        const lamp = el("div", undefined, "lantern" + (crime ? " grave" : ""));
+                        lamp.innerHTML = lantern(crime ? "#e0201a" : source ? "#ff8b3d" : "#f2c46b");
+                        lamp.append(el("b", p));
+                        if (note) lamp.append(el("small", crime ? "where the body was found" : `where the ${c.weapon} came from`));
+                        inner.append(lamp);
+                    }
+                    room.append(inner);
+                    return room;
+                });
+                box.append(...rooms);
+                return { box, rooms: rooms.map((r) => r.firstElementChild) };
+            }
+
             const OUTLINE = `<svg class="outline" viewBox="0 0 340 150">
                 <ellipse cx="190" cy="95" rx="90" ry="26" fill="#6e0805" opacity=".75"/>
                 <ellipse cx="225" cy="102" rx="40" ry="12" fill="#8f0c07" opacity=".8"/>
@@ -1960,12 +2114,14 @@
                 );
                 const cluesTitle = el("h2", "The clues");
                 if (!host) cluesTitle.append(el("span", "tap a clue to cross it off", "hint"));
-                return [head, card("The suspects", people), card(cluesTitle, list)];
+                const map = card("The map", mapView(c, { compact: true }).box, el("p", "Each hour, a suspect stayed put or went through one door.", "meta map-note"));
+                return [head, map, card("The suspects", people), card(cluesTitle, list)];
             }
 
             function truth(s, c) {
                 const answer = el("p");
                 answer.append(el("span", s.killer, "killer"), ` did it, in ${the(c.crime_room)}, at ${s.murder_hour}.`);
+                if (s.liar) answer.append(el("br"), el("span", s.liar === s.killer ? "And every word the killer said was a lie." : `${s.liar} lied in every statement, to hide a secret, not a murder.`, "meta"));
                 const how = el("p", s.how_it_happened);
                 how.style.marginTop = "0.7rem";
 
@@ -2207,27 +2363,20 @@
                 },
                 async (c, n) => {
                     const big = el("p", "", "big");
-                    const row = el("div", undefined, "lanterns");
-                    n.append(kick("The places"), big, row);
+                    const { box, rooms } = mapView(c);
+                    const p = el("p", "", "prose map-note");
+                    n.append(kick("The map"), big, box, p);
+                    box.querySelector("svg").classList.add("later");
+                    box.querySelector("svg").style.animationDelay = rooms.length * 0.7 + 0.4 + "s";
                     await type(big, `${c.places.length} rooms. One of them is a grave.`, 45);
-                    const boxes = c.places.map((p) => {
-                        const crime = p === c.crime_room;
-                        const source = p === c.weapon_source;
-                        const box = el("div", undefined, "lantern" + (crime ? " grave" : ""));
-                        box.innerHTML = lantern(crime ? "#e0201a" : source ? "#ff8b3d" : "#f2c46b");
-                        box.append(el("b", p));
-                        if (crime) box.append(el("small", "where the body was found"));
-                        else if (source) box.append(el("small", `where the ${c.weapon} came from`));
-                        return box;
-                    });
-                    row.append(...boxes);
-                    await pause(staggered(boxes, 0.2, 0.9));
+                    await pause(staggered(rooms, 0.2, 0.7));
+                    await type(p, "Each hour, a soul could stay put or slip through one door. No further. Remember the doors.", 24);
                 },
                 async (c, n) => {
                     const big = el("p", "", "big");
                     const row = el("div", undefined, "figures");
                     n.append(kick("The suspects"), big, row);
-                    await type(big, "One of them is lying.", 60);
+                    await type(big, c.difficulty === "hard" ? "One of them is lying." : "One of them is a killer.", 60);
                     const people = c.suspects.map((s, i) => {
                         const box = el("div", undefined, "figure");
                         box.innerHTML = figure(i);
