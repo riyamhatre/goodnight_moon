@@ -1713,7 +1713,11 @@
                 <div class="card spatter" id="rv-head">
                     <p class="kicker">Your case is ready. Only you can see this page.</p>
                     <h1 class="case-title" id="rv-title"></h1>
-                    <p id="answer-big"></p>
+                    <p class="lead" id="spoiler-note">The killer is hidden, so you can play along with your guests. Want to know?</p>
+                    <p id="answer-big" class="hidden"></p>
+                    <div class="actions">
+                        <button class="ghost" id="reveal" type="button" aria-expanded="false">Reveal the killer (spoiler)</button>
+                    </div>
                     <div class="actions" id="rv-badge"></div>
                 </div>
                 <div class="card" id="invite">
@@ -1738,7 +1742,7 @@
                     </div>
                 </div>
                 <div id="rv-case"></div>
-                <div id="rv-truth"></div>
+                <div id="rv-truth" class="hidden"></div>
                 <div class="card" id="host-extras">
                     <details id="curtain">
                         <summary>Behind the curtain</summary>
@@ -2282,11 +2286,27 @@
                 $("rv-badge").replaceChildren(el("span", `asked: ${s.difficulty} · measured: ${s.measured}`, s.measured === "unsolved" ? "badge bad" : "badge"));
                 $("rv-case").replaceChildren(...caseFile(c, { host: true, auto: s.auto_clues }));
                 $("rv-truth").replaceChildren(...truth(s, c, { host: true }));
+                showSpoilers(false); // every new case starts with the killer hidden
                 hide("link-row");
                 $("approve").disabled = false;
                 $("notes-text").value = "";
                 renderBehindTheScenes(s);
             }
+
+            // The killer stays hidden from the host too, until they ask: the answer line, the truth,
+            // the timeline, the secrets and the detectives' answers all name the killer
+            function showSpoilers(on) {
+                $("answer-big").classList.toggle("hidden", !on);
+                $("rv-truth").classList.toggle("hidden", !on);
+                $("spoiler-note").textContent = on ? "You know the truth now. Keep a straight face." : "The killer is hidden, so you can play along with your guests. Want to know?";
+                $("reveal").textContent = on ? "Hide the killer again" : "Reveal the killer (spoiler)";
+                $("reveal").setAttribute("aria-expanded", String(on));
+            }
+            $("reveal").addEventListener("click", () => {
+                const on = $("rv-truth").classList.contains("hidden");
+                showSpoilers(on);
+                if (on) $("answer-big").scrollIntoView({ behavior: "smooth", block: "center" });
+            });
 
             function renderBehindTheScenes(s) {
                 if (s.gut.odds) {

@@ -1,6 +1,6 @@
 """The mystery engine: plain Python, no LLM.
 
-A case has 3 to 5 suspects and as many places (more on harder levels), and a 3-hour window. Every
+A case has 3 to 5 suspects and as many places (more on harder levels), and a 4-hour window. Every
 hour, each suspect was in one place (two can share a place). The rules every guest knows:
   1. The murder happened in the crime room during one of the hours, and at that hour the killer
      was the only suspect in the crime room.
@@ -16,7 +16,7 @@ rules. The Clue Writer writes clues, each stored twice: as prose for the guests 
 file checks. A clue can be a suspect's statement. solve() works out every (killer, hour, liar) the
 facts still allow. A case is fair when exactly one is left.
 
-The solver: up to 15 variables (where each suspect was each hour), up to 5 values each. Clues and
+The solver: up to 20 variables (where each suspect was each hour), up to 5 values each. Clues and
 the map link hours and suspects, so the hours can't be solved separately. For each (killer, hour,
 liar) candidate we ask: is there any timeline where every fact and rule holds? Arc consistency
 prunes each variable's possible places, then a small backtracking search finishes the job. Every
@@ -30,7 +30,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-HOURS = 3
+HOURS = 4
 MAX_ELEMENTS, MAX_ELEMENT_CHARS = 5, 40
 # What each difficulty asks for, all checked in code. Each level is harder in every way at once:
 # - suspects, places: more people and more rooms, so more to rule out.
@@ -50,11 +50,11 @@ MAX_ELEMENTS, MAX_ELEMENT_CHARS = 5, 40
 # - clues: how many clues, at least and at most.
 LEVELS = {
     "easy": {"suspects": 3, "places": 3, "doors": (2, 2), "herrings": 0, "min_proof": 2, "max_at": 2,
-             "murder_clues": True, "liar": False, "trim": False, "clues": (4, 8)},
+             "murder_clues": True, "liar": False, "trim": False, "clues": (4, 9)},
     "medium": {"suspects": 4, "places": 4, "doors": (3, 4), "herrings": 1, "min_proof": 2, "max_at": 1,
-               "murder_clues": False, "liar": False, "trim": True, "clues": (5, 11)},
+               "murder_clues": False, "liar": False, "trim": True, "clues": (5, 12)},
     "hard": {"suspects": 5, "places": 5, "doors": (4, 6), "herrings": 2, "min_proof": 3, "max_at": 1,
-             "murder_clues": False, "liar": True, "trim": True, "clues": (7, 14)},
+             "murder_clues": False, "liar": True, "trim": True, "clues": (7, 16)},
 }  # fmt: skip
 LIAR_STATEMENTS = 2  # on hard, the liar makes at least this many statements
 SPEAKERS = 3  # on hard, at least this many suspects give statements, so the liar doesn't stand out
@@ -93,13 +93,13 @@ class Case(BaseModel):
         description="The map: which pairs of places are joined directly. Each hour a suspect stays put or goes through one door. "
         "Leave some pairs unjoined, as the instructions say."
     )
-    hours: list[str] = Field(description="Exactly 3 consecutive hours, in order, e.g. ['9 PM', '10 PM', '11 PM'].")
+    hours: list[str] = Field(description="Exactly 4 consecutive hours, in order, e.g. ['9 PM', '10 PM', '11 PM', '12 AM'].")
     suspects: list[Suspect] = Field(description="Exactly as many suspects as the instructions ask for.")
 
 
 class Whereabouts(BaseModel):
     suspect: str = Field(description="A suspect's full name.")
-    places: list[str] = Field(description="Where they were each hour, in the same order as hours: 3 places.")
+    places: list[str] = Field(description="Where they were each hour, in the same order as hours: 4 places.")
 
 
 class Truth(BaseModel):
@@ -994,14 +994,14 @@ def sample_blueprint() -> Blueprint:
     case = Case(
         title="Test", setting="A ski lodge.", intro="Snow.", victim="Victor Moon.", method="strangled with a cello string",
         weapon="cello string", weapon_source="Music Room", crime_room="Study",
-        places=["Hall", "Study", "Music Room"], hours=["9 PM", "10 PM", "11 PM"],
+        places=["Hall", "Study", "Music Room"], hours=["9 PM", "10 PM", "11 PM", "12 AM"],
         doors=[Door(place="Hall", place2="Study"), Door(place="Hall", place2="Music Room")],
         suspects=[Suspect(name=n, description="", motive="", secret="") for n in names],
     )  # fmt: skip
     timeline = {
-        "Ada Moss": ["Study", "Hall", "Hall"],  # in the Study at 9: a red herring
-        "Bo Reyes": ["Hall", "Music Room", "Music Room"],  # had access to the strings too
-        "Aunt Rosa": ["Music Room", "Hall", "Study"],
+        "Ada Moss": ["Study", "Hall", "Hall", "Hall"],  # in the Study at 9: a red herring
+        "Bo Reyes": ["Hall", "Music Room", "Music Room", "Music Room"],  # had access to the strings too
+        "Aunt Rosa": ["Music Room", "Hall", "Study", "Hall"],
     }
     truth = Truth(
         killer="Aunt Rosa", murder_hour="11 PM", how_it_happened="",
@@ -1017,15 +1017,15 @@ def sample_hard() -> Blueprint:
     case = Case(
         title="Test", setting="", intro="", victim="Victor Moon.", method="", weapon="cello string",
         weapon_source="Music Room", crime_room="Study", places=["Hall", "Study", "Music Room", "Cellar", "Garden"],
-        hours=["9 PM", "10 PM", "11 PM"], doors=[Door(place=a, place2=b) for a, b in doors],
+        hours=["9 PM", "10 PM", "11 PM", "12 AM"], doors=[Door(place=a, place2=b) for a, b in doors],
         suspects=[Suspect(name=n, description="", motive="", secret="") for n in names],
     )  # fmt: skip
     timeline = {
-        "Ada Moss": ["Study", "Hall", "Hall"],
-        "Bo Reyes": ["Music Room", "Garden", "Garden"],
-        "Cy Lin": ["Music Room", "Hall", "Cellar"],
-        "Dee Park": ["Cellar", "Garden", "Music Room"],
-        "Aunt Rosa": ["Music Room", "Hall", "Study"],
+        "Ada Moss": ["Study", "Hall", "Hall", "Hall"],
+        "Bo Reyes": ["Music Room", "Garden", "Garden", "Garden"],
+        "Cy Lin": ["Music Room", "Hall", "Cellar", "Cellar"],
+        "Dee Park": ["Cellar", "Garden", "Music Room", "Music Room"],
+        "Aunt Rosa": ["Music Room", "Hall", "Study", "Hall"],
     }
     truth = Truth(
         killer="Aunt Rosa", murder_hour="11 PM", liar="Cy Lin", how_it_happened="",
@@ -1049,15 +1049,15 @@ if __name__ == "__main__":
     assert missing_elements(bp2.case, ["twins", "a cello", "Aunt Rosa", "the Rosa"]) == [], "forgiving matching"
 
     broken = bp.model_copy(deep=True)
-    broken.truth.timeline[0].places = ["Hall", "Hall", "Study"]
+    broken.truth.timeline[0].places = ["Hall", "Hall", "Study", "Hall"]
     assert any("alone" in p for p in check_blueprint(broken, [], "easy")), "the killer must be alone"
     broken = bp.model_copy(deep=True)
-    broken.truth.timeline[2].places = ["Hall", "Hall", "Study"]
+    broken.truth.timeline[2].places = ["Hall", "Hall", "Study", "Hall"]
     assert any("before" in p for p in check_blueprint(broken, [], "easy")), "the killer must fetch the weapon first"
 
     # The map: moves go through doors, every room is reachable, and not every pair is joined
     broken = bp.model_copy(deep=True)
-    broken.truth.timeline[0].places = ["Study", "Music Room", "Hall"]
+    broken.truth.timeline[0].places = ["Study", "Music Room", "Hall", "Hall"]
     assert any("no door joins" in p for p in check_blueprint(broken, [], "easy")), "a move needs a door"
     broken = bp.model_copy(deep=True)
     broken.case.doors.append(Door(place="Study", place2="Music Room"))
@@ -1066,18 +1066,19 @@ if __name__ == "__main__":
     assert any("twice" in p for p in check_map(broken.case, "easy")) and any("reached" in p for p in check_map(broken.case, "easy"))
     assert "doors join the Hall and the Study; the Hall and the Music Room" in rules(bp.case, "easy")
 
-    # No clues: the map rules out 10 PM (the Music Room is two doors from the Study), so 3 suspects at 11 PM remain
-    assert verify(bp, [], "easy")["still_possible"] == ["Ada Moss at 11 PM", "Bo Reyes at 11 PM", "Aunt Rosa at 11 PM"]
+    # No clues: the map rules out 10 PM (the Music Room is two doors from the Study), so anyone at 11 PM or midnight remains
+    everyone = [f"{n} at {h}" for h in ("11 PM", "12 AM") for n in ("Ada Moss", "Bo Reyes", "Aunt Rosa")]
+    assert verify(bp, [], "easy")["still_possible"] == everyone, verify(bp, [], "easy")["still_possible"]
 
     C = lambda kind, text="", **kw: Clue(kind=kind, text=text, **kw)  # noqa: E731
     clues = [
         C("stayed", suspect="Bo Reyes", hour="10 PM", hour2="11 PM"),  # the killer moved from the Hall to the Study: not Bo
         C("never_at", suspect="Ada Moss", place="Music Room"),  # never fetched the string: not Ada
-        C("murder_after", hour="10 PM"),  # true, and the map already said so
+        C("murder_before", hour="12 AM"),  # rules out midnight
     ]
     clues.append(C("moved", suspect="Aunt Rosa", hour="9 PM", hour2="10 PM"))  # true, and every killer did
     report = verify(bp, clues, "easy")
-    assert report["valid"] and report["redundant_clues"] == [3, 4], report
+    assert report["valid"] and report["redundant_clues"] == [4], report
     assert trim(bp, clues, "easy") == clues, "easy keeps its spare clues"
     mb = bp.model_copy(deep=True)  # the same case, played on a level that trims
     longer = clues + [C("apart", suspect="Ada Moss", suspect2="Aunt Rosa", hour="9 PM")]
@@ -1089,7 +1090,7 @@ if __name__ == "__main__":
 
     # Nothing outright: no clue gives away the killer at the murder hour, and no single clue decides
     direct = verify(bp, clues + [C("at", suspect="Aunt Rosa", place="Study", hour="11 PM")], "easy")
-    assert any("Clue 5 says outright" in p for p in direct["problems"]) and any("Clue 5 alone decides" in p for p in direct["problems"]), direct
+    assert any("Clue 5 says outright" in p for p in direct["problems"]), direct
     assert any("place a suspect outright" in p for p in verify(bp, clues + [C("at", suspect="Bo Reyes", place="Hall", hour="9 PM")] * 3, "easy")["problems"])
 
     # Red herrings: true, about an innocent, in the crime room or the weapon source
@@ -1112,6 +1113,7 @@ if __name__ == "__main__":
         C("together", speaker="Dee Park", suspect="Dee Park", suspect2="Bo Reyes", hour="10 PM"),
         C("never_at", suspect="Cy Lin", place="Garden"),  # evidence that exposes the liar
         C("at", speaker="Ada Moss", suspect="Cy Lin", place="Cellar", hour="11 PM"),
+        C("empty", place="Study", hour="12 AM"),  # nobody was killed at midnight
     ]
     report = verify(hb, hard, "hard")
     assert report["valid"], report
