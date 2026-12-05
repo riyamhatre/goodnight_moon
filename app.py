@@ -855,14 +855,13 @@ def solution(game: Game, host: bool) -> dict:
         "how_it_happened": bp.truth.how_it_happened,
         "timeline": [{"suspect": s.name, "places": where[s.name]} for s in bp.case.suspects],
         "secrets": [{"suspect": s.name, "secret": s.secret} for s in bp.case.suspects],
-        "measured": measured,
-        "summary": summary,
-        "detectives": game.detectives,
-        "herrings": mystery.verify(bp, game.clues, game.difficulty)["herrings"],  # revealed with the truth
-        "difficulty": game.difficulty,
     }
-    if host:
+    if host:  # the AI detectives and the behind-the-scenes numbers are for the host only
         out |= {
+            "measured": measured,
+            "summary": summary,
+            "detectives": game.detectives,
+            "difficulty": game.difficulty,
             "rounds": game.rounds,
             "auto_clues": game.auto_clues,
             "gut": game.gut,

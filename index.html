@@ -1677,8 +1677,8 @@
                     <label>How cruel?</label>
                     <div class="levels">
                         <label class="level"><input type="radio" name="difficulty" value="easy" /><span><b>Easy</b>3 suspects, 3 rooms. A map and a few clues that point the way.</span></label>
-                        <label class="level"><input type="radio" name="difficulty" value="medium" checked /><span><b>Medium</b>4 suspects, 4 rooms, a red herring. No clue works alone; you'll find the hour yourself.</span></label>
-                        <label class="level"><input type="radio" name="difficulty" value="hard" /><span><b>Hard</b>5 suspects, 5 rooms, 2 red herrings, and one suspect lies. Chains of 3 clues or more.</span></label>
+                        <label class="level"><input type="radio" name="difficulty" value="medium" checked /><span><b>Medium</b>4 suspects, 4 rooms. No clue works alone; you'll find the hour yourself.</span></label>
+                        <label class="level"><input type="radio" name="difficulty" value="hard" /><span><b>Hard</b>5 suspects, 5 rooms, and one suspect lies. Chains of 3 clues or more.</span></label>
                     </div>
                 </fieldset>
                 <div class="go">
@@ -2054,7 +2054,7 @@
             const OUTLINE = `<svg class="outline" viewBox="0 0 340 150">
                 <ellipse cx="190" cy="95" rx="90" ry="26" fill="#6e0805" opacity=".75"/>
                 <ellipse cx="225" cy="102" rx="40" ry="12" fill="#8f0c07" opacity=".8"/>
-                <path d="M60 70 Q48 52 66 44 Q86 40 88 60 L120 62 L170 50 L200 22 L214 30 L190 60 L250 64 L300 40 L310 52 L262 80 L300 108 L290 120 L244 96 L170 98 L126 120 L116 108 L150 86 L88 82 Q82 96 66 92 Q50 86 60 70Z"
+                <path d="M88 60 L120 62 L170 50 L200 22 L214 30 L190 60 L250 64 L300 40 L310 52 L262 80 L300 108 L290 120 L244 96 L170 98 L126 120 L116 108 L150 86 L88 82 A22 22 0 1 1 88 60Z"
                     fill="none" stroke="#f2ece6" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" opacity=".9"/>
                 <circle cx="268" cy="118" r="3" fill="#8f0c07"/><circle cx="150" cy="122" r="2" fill="#8f0c07"/><circle cx="96" cy="104" r="2.5" fill="#8f0c07"/>
             </svg>`;
@@ -2078,7 +2078,7 @@
 
             // ================= Shared: the case file and the truth =================
 
-            function caseFile(c, { host = false, herrings = [], auto = [] } = {}) {
+            function caseFile(c, { host = false, auto = [] } = {}) {
                 const head = card(null);
                 head.classList.add("spatter");
                 const intro = el("p", c.intro);
@@ -2106,7 +2106,6 @@
                 list.append(
                     ...c.clues.map((t, i) => {
                         const li = el("li", t);
-                        if (host && herrings.includes(i + 1)) li.append(el("span", "red herring", "tag"));
                         if (host && auto.includes(i + 1)) li.append(el("span", "added by the checker", "tag"));
                         if (!host) li.addEventListener("click", () => li.classList.toggle("used"));
                         return li;
@@ -2118,7 +2117,7 @@
                 return [head, map, card("The suspects", people), card(cluesTitle, list)];
             }
 
-            function truth(s, c) {
+            function truth(s, c, { host = false } = {}) {
                 const answer = el("p");
                 answer.append(el("span", s.killer, "killer"), ` did it, in ${the(c.crime_room)}, at ${s.murder_hour}.`);
                 if (s.liar) answer.append(el("br"), el("span", s.liar === s.killer ? "And every word the killer said was a lie." : `${s.liar} lied in every statement, to hide a secret, not a murder.`, "meta"));
@@ -2142,9 +2141,9 @@
 
                 const secrets = el("ul", undefined, "plain");
                 secrets.append(...s.secrets.map((x) => el("li", `${x.suspect}: ${x.secret}`)));
-                const herrings = el("ul", undefined, "plain");
-                const hs = s.herrings || [];
-                herrings.append(...(hs.length ? [...hs.map((n) => el("li", `Clue ${n}: ${c.clues[n - 1]}`)), el("li", "Each one is true, and points at someone innocent.", "meta")] : [el("li", "None in this case.", "meta")]));
+
+                const cards = [card("The truth", answer, how), card("Where everyone was", scroll), card("What they were hiding", secrets)];
+                if (!host) return cards; // the AI detectives are for the host only
 
                 const unsolved = s.measured === "unsolved";
                 const dTitle = el("h2", "How the AI detectives did");
@@ -2170,7 +2169,7 @@
                         return box;
                     }),
                 );
-                return [card("The truth", answer, how), card("Where everyone was", scroll), card("What they were hiding", secrets), card("The red herrings", herrings), card(dTitle, ds)];
+                return [...cards, card(dTitle, ds)];
             }
 
             // ================= HOST: plan, brew, review =================
@@ -2281,8 +2280,8 @@
                 $("rv-title").textContent = c.title;
                 $("answer-big").replaceChildren("The killer: ", el("span", s.killer, "killer"), `, in ${the(c.crime_room)}, at ${s.murder_hour}.`);
                 $("rv-badge").replaceChildren(el("span", `asked: ${s.difficulty} · measured: ${s.measured}`, s.measured === "unsolved" ? "badge bad" : "badge"));
-                $("rv-case").replaceChildren(...caseFile(c, { host: true, herrings: s.herrings || [], auto: s.auto_clues }));
-                $("rv-truth").replaceChildren(...truth(s, c));
+                $("rv-case").replaceChildren(...caseFile(c, { host: true, auto: s.auto_clues }));
+                $("rv-truth").replaceChildren(...truth(s, c, { host: true }));
                 hide("link-row");
                 $("approve").disabled = false;
                 $("notes-text").value = "";
@@ -2370,7 +2369,7 @@
                     box.querySelector("svg").style.animationDelay = rooms.length * 0.7 + 0.4 + "s";
                     await type(big, `${c.places.length} rooms. One of them is a grave.`, 45);
                     await pause(staggered(rooms, 0.2, 0.7));
-                    await type(p, "Each hour, a soul could stay put or slip through one door. No further. Remember the doors.", 24);
+                    await type(p, "Each hour, a suspect could stay put or slip through one door. No further. Remember the doors.", 24);
                 },
                 async (c, n) => {
                     const big = el("p", "", "big");
@@ -2516,9 +2515,24 @@
                     $("open-guest").href = link;
                     show("link-row");
                 });
-                $("copy").addEventListener("click", () => {
-                    navigator.clipboard.writeText($("link").value);
-                    $("copy").textContent = "Copied";
+                $("copy").addEventListener("click", async () => {
+                    // The Clipboard API only exists on https or localhost; fall back to selecting the text and copying it.
+                    const input = $("link");
+                    let ok = false;
+                    try {
+                        await navigator.clipboard.writeText(input.value);
+                        ok = true;
+                    } catch {
+                        input.focus();
+                        input.select();
+                        input.setSelectionRange(0, input.value.length);
+                        try {
+                            ok = document.execCommand("copy");
+                        } catch {}
+                    }
+                    $("copy").textContent = ok ? "Copied" : "Press Ctrl/⌘+C";
+                    if (!ok) input.select();
+                    setTimeout(() => ($("copy").textContent = "Copy"), 2000);
                 });
                 $("minds").addEventListener("click", () => {
                     const on = document.body.classList.toggle("show-minds");
