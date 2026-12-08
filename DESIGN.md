@@ -14,7 +14,7 @@ Without the agent, the Host has to cook the logic, clues, and story, leading to 
 
 ### Read Interfaces (Input Data)
 
-Host can input the setting, difficulty, and other required elements (up to 5) in the web API. After Host approves the game, guests have a separate interface to play on. The server memory holds the cases for when the guests play. The only file for the interface is index.html. The Host’s page sends the request to the /run web address and the guests load the content from /case and send their guesses to /accuse.
+Host can input the setting, difficulty, and other required elements (up to 5) in the web API. After Host approves the game, guests have a separate interface to play on. The only file for the interface is index.html. The Host’s page sends the request to the /run web address and the guests load the content from /case and send their guesses to /accuse.
 
 We’re using Gemini on Vertex AI through LiteLLM (requires google cloud credentials). As prompts build the case, the agents get more context (only sees the necessary information for it to complete its task). Each agent’s output becomes part of the next agent’s output.
 
@@ -47,9 +47,8 @@ While waiting, the Host can see live progress updates streamed from /run as the 
 **State & Memory Management:**
 
 - Host creates the case → code creates an empty Game object populated with the work from each agent
-- Agents never see the whole Game object since the code only shows them what’s needed to complete the task.
+- Agents never see the whole Game object
 - When the Host wants to make changes, the old case goes back to the Architect, otherwise nothing carries between cases.
-- Each new case gets its own new Game object.
 - Completed cases stay in the short-term memory for guests to use; only wiped out when the server restarts (even old guest links)
 - The Clue writer keeps its conversations across feedback rounds, so it remembers what it’s supposed to fix.
 
@@ -91,7 +90,7 @@ Difficulty doesn’t match well with what Host asks because the detectives are t
 
 No testing case resulted in an unsolvable puzzle (unsolved rate = 0%)
 
-## 6. Risks
+## Risks
 
 - Assuming AI can write complex logic puzzles with exactly one answer → confirmed it does (after 1-3 rounds) → checker catches problems, the solver proves exactly one answer, and the safety net ensures it finishes.
 - used Gemini Flash at low/med/high reasoning effort to determine the difficulty level
