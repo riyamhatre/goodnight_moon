@@ -67,15 +67,15 @@ The mystery…
 
 We tested several inputs from different difficulty levels, amounts of required components, and types of components (fictional, real, etc.).
 
-![][images/promise.png]
+![](images/promise.png)
 
 ## Per-Task Token Cost
 
-![][images/tokens.png]
+![](images/tokens.png)
 
 ## Metrics
 
-![][images/metrics.png]
+![](images/metrics.png)
 
 ### Operational & Performance Metrics (Scale-Up)
 
@@ -85,7 +85,7 @@ This time restriction prevented us from asking the agent to create and incorpora
 With our small usage, we haven’t hit the rate limit but we would track how many retries and 429’s each case hits, and how long it takes. We also would track how often a case falls back: plain-wording clues from the safety net, or detectives that return no answer
 
 ### Quality
-![][images/quality.png]
+![](images/quality.png)
 
 Difficulty doesn’t match well with what Host asks because the detectives are too strong to distinguish puzzle difficulty. The evaluation method could be reconsidered: reduce the complexity of the detectives’ models or come up with an alternative. Difficulty is still discretely distinguished by the number of suspects, whether a suspect is lying, and complexity of the logic required to solve it.
 
