@@ -39,10 +39,9 @@ While waiting, the Host can see live progress updates streamed from /run as the 
 
 ![](images/agents.png)
 
-**mystery.py (tool)**
+**mystery.py (tool) (Not AI!)**
 
 - Checks the Architect’s truth, proves that the clues have only one answer, removes unneeded clues, adds simpler clues if the writer fails
-- No AI in this file!
 
 **State & Memory Management:**
 
@@ -60,7 +59,7 @@ The mystery…
 
 - Has exactly one answer
 - Includes all elements required by Host
-- Difficulty matches Host’s request
+- Difficulty matches Host’s input
 - Clues match meaning
 - Host accepts story
 
@@ -81,20 +80,20 @@ We tested several inputs from different difficulty levels, amounts of required c
 Average time-per-case: ~152.9s → fits under the 5 minute limit.
 This time restriction prevented us from asking the agent to create and incorporate even more complex logic into the story.
 
-With our small usage, we haven’t hit the rate limit but we would track how many retries and 429’s each case hits, and how long it takes. We also would track how often a case falls back: plain-wording clues from the safety net, or detectives that return no answer
+With our small usage, we haven’t hit the rate limit but we would track how many retries and 429’s each case hits, and how long it takes. We also would track how often a case falls back: plain-wording clues from the safety net, or detectives that return no answer.
 
 ### Quality
 ![](images/quality.png)
 
-Difficulty doesn’t match well with what Host asks because the detectives are too strong to distinguish puzzle difficulty. The evaluation method could be reconsidered: reduce the complexity of the detectives’ models or come up with an alternative. Difficulty is still discretely distinguished by the number of suspects, whether a suspect is lying, and complexity of the logic required to solve it.
+Difficulty doesn’t match well with Host's input because the detectives are too strong to fail a puzzle. The evaluation method could be reconsidered: reduce the complexity of the detectives’ models or come up with an alternative. Difficulty is still discretely distinguished by the number of suspects, whether a suspect is lying, and complexity of the logic required to solve.
 
 No testing case resulted in an unsolvable puzzle (unsolved rate = 0%)
 
 ## Risks
 
-- Assuming AI can write complex logic puzzles with exactly one answer → confirmed it does (after 1-3 rounds) → checker catches problems, the solver proves exactly one answer, and the safety net ensures it finishes.
-- used Gemini Flash at low/med/high reasoning effort to determine the difficulty level
+- Assuming AI can write complex logic puzzles with exactly one answer → confirmed it does (after 1-3 rounds) → checker catches problems, solver proves exactly one answer, and safety net ensures it finishes
+- Used Gemini Flash at low-high reasoning efforts to determine the difficulty level
   - Each detective solved the case at every effort level, labeling each case as "easy."
-  - When we switched to the smaller flash-lite, the levels started to separate, which fixed the main problem, but with only 2 tries per effort, results can vary across the runs.
+  - Problem solved when we switched to the smaller flash-lite, the levels started to separate, but with only 2 tries per effort, results can vary across the runs.
 - Concerned about rate limit (since we cannot raise the quota) and whether the 6 detectives would finish within 240 seconds
 - After implementing → most runs fit within the time limit but for the hard level, the safety net was used → Now, there are three detectives running at once → writer gets as much time as the budget can spare and tries again after a timeout
