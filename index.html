@@ -2081,7 +2081,7 @@
 
             // ================= Shared: the case file and the truth =================
 
-            function caseFile(c, { host = false, auto = [], planned = false } = {}) {
+            function caseFile(c, { host = false } = {}) {
                 const head = card(null);
                 head.classList.add("spatter");
                 const intro = el("p", c.intro);
@@ -2109,7 +2109,6 @@
                 list.append(
                     ...c.clues.map((t, i) => {
                         const li = el("li", t);
-                        if (host && auto.includes(i + 1)) li.append(el("span", planned ? "plain wording" : "added by the checker", "tag"));
                         if (!host) li.addEventListener("click", () => li.classList.toggle("used"));
                         return li;
                     }),
@@ -2283,7 +2282,7 @@
                 const c = current;
                 $("rv-title").textContent = c.title;
                 $("answer-big").replaceChildren("The killer: ", el("span", s.killer, "killer"), `, in ${the(c.crime_room)}, at ${s.murder_hour}.`);
-                $("rv-case").replaceChildren(...caseFile(c, { host: true, auto: s.auto_clues, planned: s.planned }));
+                $("rv-case").replaceChildren(...caseFile(c, { host: true }));
                 $("rv-truth").replaceChildren(...truth(s, c, { host: true }));
                 showSpoilers(false); // every new case starts with the killer hidden
                 hide("link-row");
