@@ -2,7 +2,7 @@
 
 A murder mystery maker for party hosts. Every case is proven solvable before your friends see it.
 
-You pick a setting, a difficulty, and up to five things the case has to include, like "a cello, twins, Aunt Rosa." From there, a team of AI agents builds a murder mystery for your party, and plain Python code checks their work at every step.
+You pick a setting, a difficulty, and up to five things the case has to include, like "sirius black, harry potter, horcrux, the golden snitch" From there, a team of AI agents builds a murder mystery for your party, and plain Python code checks their work at every step.
 
 First, a Case Architect writes the story: the suspects, a map of which rooms connect, and the secret truth (where everyone was over four hours, who killed Moon, when, and where the weapon came from). The victim is always named Moon. The code makes sure that truth actually follows the rules. Then, a Gut Check agent reads just the story and makes sure the killer isn't obvious from the motives alone.
 
@@ -33,7 +33,7 @@ A case takes about one to three minutes to write. The app always stops before fo
 
 1. **Write and approve a case as the host.** Click **Continue if you dare**. Leave the setting and the must-include list as they are, pick **Medium**, and click **Write the case**.
    *You should see:* a waiting screen that narrates what each agent is doing ("The Architect is choosing who dies…", "A second reader… reads every clue…"), with a four-step progress bar. Open **The agents' whispers** for the raw log, including the "Gut Check", "Checker" and "Clue Reader" lines.
-   When the case is ready, you land on the host's review page. It shows the case file exactly as guests will see it, including your requirements (e.g. a cello, twins and Aunt Rosa). The answer stays hidden so you can play along. Click **Reveal the killer (spoiler)** to see the killer and the hour, the full timeline (with the murder outlined in red), each suspect's secret, and how the AI detectives did: pass@1, pass@k and pass^k for each reasoning effort. Open **Behind the curtain** for the Gut Check's odds, the rounds the clues went through, and the tokens and cost for each agent. Then click **Approve and get the guest link**.
+   When the case is ready, you land on the host's review page. It shows the case file exactly as guests will see it, including your requirements (e.g. sirius black, harry potter, horcrux, the golden snitch). The answer stays hidden so you can play along. Click **Reveal the killer (spoiler)** to see the killer and the hour, the full timeline (with the murder outlined in red), each suspect's secret, and how the AI detectives did: pass@1, pass@k and pass^k for each reasoning effort. Open **Behind the curtain** for the Gut Check's odds, the rounds the clues went through, and the tokens and cost for each agent. Then click **Approve and get the guest link**.
    *You should see:* a link to copy, and **See it as a guest**.
 
 2. **Play it as a guest.** Open the guest link in a private window and click **Continue if you dare**.
