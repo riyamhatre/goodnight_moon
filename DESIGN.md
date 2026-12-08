@@ -37,6 +37,8 @@ While waiting, the Host can see live progress updates streamed from /run as the 
 - Architect → Gut Check (agent only gets the story) → Clue Writer (only gets the prose) → Detectives (gets the same case files as guests; never the answer)
 - make_mystery() in app.py decides when to retry, give up, and when time is running out
 
+!(images/agents.png)
+
 **mystery.py (tool)**
 
 - Checks the Architect’s truth, proves that the clues have only one answer, removes unneeded clues, adds simpler clues if the writer fails
@@ -65,9 +67,15 @@ The mystery…
 
 We tested several inputs from different difficulty levels, amounts of required components, and types of components (fictional, real, etc.).
 
+![images/promise.png]
+
 ## Per-Task Token Cost
 
+![images/tokens.png]
+
 ## Metrics
+
+![images/metrics.png]
 
 ### Operational & Performance Metrics (Scale-Up)
 
@@ -77,6 +85,7 @@ This time restriction prevented us from asking the agent to create and incorpora
 With our small usage, we haven’t hit the rate limit but we would track how many retries and 429’s each case hits, and how long it takes. We also would track how often a case falls back: plain-wording clues from the safety net, or detectives that return no answer
 
 ### Quality
+![images/quality.png]
 
 Difficulty doesn’t match well with what Host asks because the detectives are too strong to distinguish puzzle difficulty. The evaluation method could be reconsidered: reduce the complexity of the detectives’ models or come up with an alternative. Difficulty is still discretely distinguished by the number of suspects, whether a suspect is lying, and complexity of the logic required to solve it.
 
