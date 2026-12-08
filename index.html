@@ -2082,7 +2082,7 @@
 
             // ================= Shared: the case file and the truth =================
 
-            function caseFile(c, { host = false, auto = [] } = {}) {
+            function caseFile(c, { host = false, auto = [], planned = false } = {}) {
                 const head = card(null);
                 head.classList.add("spatter");
                 const intro = el("p", c.intro);
@@ -2110,7 +2110,7 @@
                 list.append(
                     ...c.clues.map((t, i) => {
                         const li = el("li", t);
-                        if (host && auto.includes(i + 1)) li.append(el("span", "added by the checker", "tag"));
+                        if (host && auto.includes(i + 1)) li.append(el("span", planned ? "plain wording" : "added by the checker", "tag"));
                         if (!host) li.addEventListener("click", () => li.classList.toggle("used"));
                         return li;
                     }),
@@ -2211,6 +2211,8 @@
                     return caption("A second reader, who knows nothing, reads every clue…");
                 }
                 if (agent === "Clue Reader" && /misread/.test(text)) return caption("Some clues could be misread. They go back…");
+                if (agent === "Checker" && /^planned/.test(text)) return caption("The checker lays out the facts. Only one of them could have done it.");
+                if (agent === "Checker" && /plain wording/.test(text)) return caption("A few clues stay plain, so no one misreads them.");
                 if (agent === "Checker" && /one answer fits/.test(text)) return caption("The logic holds. Only one of them could have done it.");
                 if (agent === "Checker" && /rejected/.test(text)) return caption("Not yet: more than one of them could have done it…");
                 if (agent === "Checker" && /safety net/.test(text)) return caption("The checker finishes the last clues itself…");
@@ -2284,7 +2286,7 @@
                 $("rv-title").textContent = c.title;
                 $("answer-big").replaceChildren("The killer: ", el("span", s.killer, "killer"), `, in ${the(c.crime_room)}, at ${s.murder_hour}.`);
                 $("rv-badge").replaceChildren(el("span", `asked: ${s.difficulty} · measured: ${s.measured}`, s.measured === "unsolved" ? "badge bad" : "badge"));
-                $("rv-case").replaceChildren(...caseFile(c, { host: true, auto: s.auto_clues }));
+                $("rv-case").replaceChildren(...caseFile(c, { host: true, auto: s.auto_clues, planned: s.planned }));
                 $("rv-truth").replaceChildren(...truth(s, c, { host: true }));
                 showSpoilers(false); // every new case starts with the killer hidden
                 hide("link-row");

@@ -74,6 +74,7 @@ BUDGET = 240  # seconds for a whole run, from the host's click to the preview
 CALL_LIMIT = 75  # one agent run, at most
 DETECTIVE_LIMIT = 70  # the detectives run in parallel, so this is roughly what they take together
 DETECTIVE_RESERVE = 80  # stop writing clues when less than this is left: the detectives need it
+PLAN_SECONDS = 30  # hard: the most the code may spend picking the facts
 POLISH_MIN = 110  # only retry clues for stuck detectives if this much time is left
 
 MAX_CASE_TRIES = 3  # Case Architect: tries at a consistent case, including one gut-check fix
@@ -102,7 +103,8 @@ class Game:
     blueprint: Blueprint | None = None
     gut: dict = field(default_factory=dict)  # the Gut Check's odds, and whether it forced a fix
     clues: list[Clue] = field(default_factory=list)
-    auto_clues: list[int] = field(default_factory=list)  # clues the safety net added
+    auto_clues: list[int] = field(default_factory=list)  # clues the safety net added, or left in plain words
+    planned: bool = False  # hard: code picked the facts, and the Clue Writer only worded them
     rounds: list[dict] = field(default_factory=list)  # what the checker and the reader said each round
     writer_history: list = field(default_factory=list)  # the Clue Writer's conversation, for a retry
     detectives: list[dict] = field(default_factory=list)
@@ -353,6 +355,35 @@ should sound as confident as the truth.""",
 )
 
 
+# --- 3b. Hard: code picks the facts (mystery.plan), and the Clue Writer only words them ---
+
+
+class Wording(BaseModel):
+    texts: list[str] = Field(description="One clue text per fact, in the same order as the facts.")
+
+
+clue_wordsmith = Agent(
+    name="Clue Writer",
+    instructions="""\
+You write the clues for a murder mystery. The facts are already chosen: your job is the words. You
+get the story and a numbered list of facts. Write one clue per fact, in the same order.
+
+- Say exactly that fact: nothing more, nothing less. No extra places, hours or people, and leave
+  nothing out. A second reader, who sees only your text, must get back the same fact.
+- Write in the story's voice: one or two sentences, with a source that fits the setting (a witness
+  who isn't a suspect, a footprint, a receipt, a ruined pair of shoes, snow on someone's coat).
+  Prefer clues guests must think about over flat statements, as long as the fact stays certain.
+- A fact marked "statement by X" is X's own claim: write it as X saying it ("Bo swears he never
+  left the cellar"), so it's clear who is speaking. Facts marked "evidence" are not anyone's claim.
+- Some statements are lies. Never hint which, and never say or hint whether a fact is true, false
+  or important. Never hint at who the killer is.
+- Spell every name, place and hour exactly as given.""",
+    model=LitellmModel(model=MAIN_MODEL, api_key="unused"),
+    model_settings=SETTINGS,
+    output_type=Wording,
+)
+
+
 # --- 4. The Clue Reader: sees only the prose, and says what fact each clue states ---
 
 reader = Agent(
@@ -548,6 +579,11 @@ async def write_clues(game: Game) -> list[Clue]:
     safety net keeps the good clues and finishes the case with plain ones."""
     since = time.monotonic()
     bp = game.blueprint
+    if mystery.LEVELS[game.difficulty]["plan"]:
+        planned = await asyncio.to_thread(mystery.plan, bp, game.difficulty, None, 8, PLAN_SECONDS)
+        if planned:
+            return await word_clues(game, planned, since)
+        game.hooks.activity("Checker", "couldn't plan the clues for this case: the Clue Writer works them out")
     secret = "\n".join(f"- {line}" for line in mystery.describe(bp))
     liar = f"\nThe liar: {bp.truth.liar}. Every statement they make must be false." if bp.truth.liar.strip() else ""
     prompt = (
@@ -601,6 +637,74 @@ async def write_clues(game: Game) -> list[Clue]:
     game.auto_clues = added
     game.rounds.append({"round": len(game.rounds) + 1, "clues": len(clues), "problems": [], "safety_net": len(added)})
     game.hooks.activity("Checker", f"kept {len(clues) - len(added)} good clues and added {len(added)} plain ones: exactly one answer fits")
+    game.stage("clues", since)
+    return clues
+
+
+def wording_prompt(bp: Blueprint, clues: list[Clue], numbers: list[int]) -> str:
+    """The story and the facts to word. No truth: the writer doesn't need to know who did it, or
+    which statements are lies, to word them."""
+    case = bp.case
+    suspects = "\n".join(f"- {x.name}: {x.description}" for x in case.suspects)
+    facts = "\n".join(
+        f"{j}. {'statement by ' + clues[n - 1].speaker if clues[n - 1].speaker else 'evidence'}: "
+        f"{mystery.fact_text(case, clues[n - 1])}"
+        for j, n in enumerate(numbers, 1)
+    )
+    return (
+        f"# {case.title}\n{case.setting}\n\n{case.intro}\n\nThe victim: {case.victim}\n\n## Suspects\n{suspects}\n\n"
+        f"## Places\n{', '.join(case.places)}\n\n## Hours\n{', '.join(case.hours)}\n\n"
+        f"## Facts to word ({len(numbers)})\n{facts}"
+    )
+
+
+async def word_clues(game: Game, clues: list[Clue], since: float) -> list[Clue]:
+    """Hard: the facts are proven already, so only the words can go wrong. The Clue Writer words
+    them; the Clue Reader checks each one; misread ones go back. Any still misread at the end keep
+    their plain wording, so the case is never wrong, only plainer."""
+    bp = game.blueprint
+    game.planned = True
+    game.hooks.activity("Checker", f"planned {len(clues)} facts: one answer fits. The Clue Writer words them")
+    todo = list(range(1, len(clues) + 1))
+    prompt = wording_prompt(bp, clues, todo)
+    for round_ in range(1, MAX_ROUNDS + 1):
+        if game.remaining() < DETECTIVE_RESERVE + 20:
+            game.hooks.activity("Checker", "short on time: keeping the plain wording for the rest")
+            break
+        try:
+            result = await run_agent(game, clue_wordsmith, prompt, MAIN_MODEL, limit=min(CALL_LIMIT, game.remaining() - DETECTIVE_RESERVE))
+        except OutOfTime as e:
+            game.hooks.activity("Clue Writer", f"round {round_}: {e}")
+            continue
+        texts = [t.strip() for t in result.final_output.texts]
+        game.writer_history = result.to_input_list()
+        if len(texts) != len(todo) or not all(texts):
+            problem = f"Send exactly {len(todo)} texts, one per fact, in order (you sent {len(texts)})."
+            game.rounds.append({"round": round_, "clues": len(clues), "problems": [problem]})
+            prompt = game.writer_history + [{"role": "user", "content": problem}]
+            continue
+        trial = list(clues)
+        for n, text in zip(todo, texts):
+            trial[n - 1] = trial[n - 1].model_copy(update={"text": text})
+        misread = {n: p for n, p in (await read_back(game, bp, trial)).items() if n in todo}
+        for n in todo:
+            if n not in misread:
+                clues[n - 1] = trial[n - 1]
+        game.rounds.append({"round": round_, "clues": len(clues), "problems": list(misread.values())})
+        todo = sorted(misread)
+        if not todo:
+            game.hooks.activity("Checker", f"round {round_}: one answer fits, and every clue reads as intended")
+            break
+        game.hooks.activity("Clue Reader", f"round {round_}: misread {len(todo)} clue(s), sending them back")
+        prompt = game.writer_history + [{"role": "user", "content": (
+            "A reader who saw only your text understood these differently:\n"
+            + "\n".join(f"- {misread[n]}" for n in todo)
+            + f"\n\nRewrite just these {len(todo)}, in this order, so each states exactly its fact:\n"
+            + wording_prompt(bp, clues, todo).split("## Facts to word")[1]
+        )}]  # fmt: skip
+    game.auto_clues = todo
+    if todo:
+        game.hooks.activity("Checker", f"kept the plain wording for {len(todo)} clue(s): exactly one answer fits")
     game.stage("clues", since)
     return clues
 
@@ -721,16 +825,28 @@ async def polish(game: Game) -> None:
         f"{answers}\n\nFind the clues they misunderstood and make them clearer. Keep every fact true. "
         "Send the full set of clues."
     )
+    if game.planned:  # the facts are proven: only the wording can be what tripped them up
+        note += f" Same facts, same order: send all {len(game.clues)} texts."
+        note = note.replace(" Keep every fact true. Send the full set of clues.", "")
     try:
-        result = await run_agent(game, clue_writer, game.writer_history + [{"role": "user", "content": note}], MAIN_MODEL)
+        writer = clue_wordsmith if game.planned else clue_writer
+        result = await run_agent(game, writer, game.writer_history + [{"role": "user", "content": note}], MAIN_MODEL)
     except OutOfTime:
         game.polished = "skipped: out of time"
         return
-    clues = result.final_output.clues
+    if game.planned:
+        texts = [t.strip() for t in result.final_output.texts]
+        if len(texts) != len(game.clues) or not all(texts):
+            game.polished = "tried once more, but the new wording didn't fit: kept the originals"
+            game.stage("retry", since)
+            return
+        clues = [c.model_copy(update={"text": t}) for c, t in zip(game.clues, texts)]
+    else:
+        clues = result.final_output.clues
     report = mystery.verify(game.blueprint, clues, game.difficulty)
     misread = await read_back(game, game.blueprint, clues) if report["valid"] else {}
     game.rounds.append({"round": len(game.rounds) + 1, "clues": len(clues), "problems": report["problems"] + list(misread.values()), "retry": True})
-    clues = trimmed(game, clues) if report["valid"] and not misread else clues
+    clues = trimmed(game, clues) if report["valid"] and not misread and not game.planned else clues
     if not report["valid"] or misread:
         game.polished = "tried once more, but the new clues didn't pass: kept the originals"
         game.stage("retry", since)
@@ -806,6 +922,7 @@ def log_run(game: Game) -> None:
                 "difficulty_measured": game.measured,
                 "rounds": len(game.rounds),
                 "safety_net_clues": len(game.auto_clues),
+                "planned": game.planned,
                 "gut_flagged": game.gut.get("flagged", False),
                 "polished": game.polished,
                 "tokens_in": u["input"],
@@ -864,6 +981,7 @@ def solution(game: Game, host: bool) -> dict:
             "difficulty": game.difficulty,
             "rounds": game.rounds,
             "auto_clues": game.auto_clues,
+            "planned": game.planned,
             "gut": game.gut,
             "polished": game.polished,
             "usage": usage_summary(game),

@@ -23,7 +23,9 @@ prunes each variable's possible places, then a small backtracking search finishe
 answer is exact.
 """
 
+import random
 import re
+import time
 from dataclasses import dataclass
 from itertools import combinations, product
 from typing import Literal
@@ -47,14 +49,16 @@ MAX_ELEMENTS, MAX_ELEMENT_CHARS = 5, 40
 # - liar: one suspect lies in every statement.
 # - trim: drop clues the case doesn't need. Easy keeps a few spare clues; harder levels give the
 #   least information that still solves it.
+# - plan: code picks the facts (plan()) and the Clue Writer only words them. Hard only: a 5x5 case
+#   with a liar is too big a logic puzzle for the writer to solve in the time.
 # - clues: how many clues, at least and at most.
 LEVELS = {
     "easy": {"suspects": 3, "places": 3, "doors": (2, 2), "herrings": 0, "min_proof": 2, "max_at": 2,
-             "murder_clues": True, "liar": False, "trim": False, "clues": (4, 9)},
+             "murder_clues": True, "liar": False, "trim": False, "plan": False, "clues": (4, 9)},
     "medium": {"suspects": 4, "places": 4, "doors": (3, 4), "herrings": 1, "min_proof": 2, "max_at": 1,
-               "murder_clues": False, "liar": False, "trim": True, "clues": (5, 12)},
+               "murder_clues": False, "liar": False, "trim": True, "plan": False, "clues": (5, 12)},
     "hard": {"suspects": 5, "places": 5, "doors": (4, 6), "herrings": 2, "min_proof": 3, "max_at": 1,
-             "murder_clues": False, "liar": True, "trim": True, "clues": (7, 16)},
+             "murder_clues": False, "liar": True, "trim": True, "plan": True, "clues": (7, 16)},
 }  # fmt: skip
 LIAR_STATEMENTS = 2  # on hard, the liar makes at least this many statements
 SPEAKERS = 3  # on hard, at least this many suspects give statements, so the liar doesn't stand out
@@ -420,8 +424,15 @@ def candidate(killer: int, hour: int, st: Setup) -> list[Constraint] | None:
 # --- The solver ---
 
 
-def satisfiable(cons: list[Constraint], st: Setup) -> bool:
-    """Is there any timeline that meets every constraint?"""
+class Tangled(Exception):
+    """The search ran past its step budget: too many possibilities to settle quickly."""
+
+
+SEARCH_STEPS = 5000  # the most search steps one satisfiable() call may take (a normal one takes a few dozen)
+
+
+def satisfiable(cons: list[Constraint], st: Setup, steps: int = SEARCH_STEPS) -> bool:
+    """Is there any timeline that meets every constraint? Raises Tangled past `steps` search steps."""
     domains = [tuple(range(st.p)) for _ in range(st.n * HOURS)]
     rest = []
     for scope, test in cons:  # one-variable constraints just narrow that variable's places
@@ -431,23 +442,51 @@ def satisfiable(cons: list[Constraint], st: Setup) -> bool:
                 return False
         else:
             rest.append((scope, test))
-    return _search(domains, rest)
+    return _search(domains, rest, None, [steps])
 
 
-def _search(domains: list[tuple], cons: list[Constraint]) -> bool:
+def _search(domains: list[tuple], cons: list[Constraint], group: set[int] | None, budget: list[int]) -> bool:
+    """Backtracking over the open variables (in group, if given), with propagation at each step."""
+    budget[0] -= 1
+    if budget[0] < 0:
+        raise Tangled
     domains = list(domains)
     if not _propagate(domains, cons):
         return False
-    open_ = [v for v, d in enumerate(domains) if len(d) > 1]
+    open_ = [v for v, d in enumerate(domains) if len(d) > 1 and (group is None or v in group)]
     if not open_:
         return True  # every variable has one value, and propagation checked every constraint
+    groups = _groups(open_, cons, domains)
+    if len(groups) > 1:  # independent parts: solve each on its own, not every combination of them
+        return all(_search(domains, [c for c in cons if g.intersection(c[0])], g, budget) for g in groups)
     v = min(open_, key=lambda v: len(domains[v]))
     for value in domains[v]:
         trial = list(domains)
         trial[v] = (value,)
-        if _search(trial, cons):
+        if _search(trial, cons, group, budget):
             return True
     return False
+
+
+def _groups(open_: list[int], cons: list[Constraint], domains: list[tuple]) -> list[set[int]]:
+    """Split the open variables into groups no constraint links: what one group picks can't
+    affect another."""
+    parent = {v: v for v in open_}
+
+    def root(v: int) -> int:
+        while parent[v] != v:
+            parent[v] = parent[parent[v]]
+            v = parent[v]
+        return v
+
+    for scope, _ in cons:
+        live = [v for v in scope if v in parent]
+        for v in live[1:]:
+            parent[root(v)] = root(live[0])
+    out: dict[int, set[int]] = {}
+    for v in open_:
+        out.setdefault(root(v), set()).add(v)
+    return list(out.values())
 
 
 def _propagate(domains: list[tuple], cons: list[Constraint]) -> bool:
@@ -503,13 +542,18 @@ def _world(st: Setup, facts: Checked, liar: int) -> tuple[list[Constraint], list
     return cons, hours
 
 
-def answers(st: Setup, facts: Checked, full: bool = True) -> set[tuple[int, int, int]]:
-    """Every (killer, murder hour, liar) the facts and the rules allow. liar is -1 off hard."""
+def answers(st: Setup, facts: Checked, full: bool = True, among: set | None = None) -> set[tuple[int, int, int]]:
+    """Every (killer, murder hour, liar) the facts and the rules allow. liar is -1 off hard. among:
+    only test these (adding a fact can only rule answers out, so the planner rechecks just those)."""
     out = set()
     for liar in suspects_lying(st, facts, full):
+        if among is not None and not any(a[2] == liar for a in among):
+            continue
         cons, hours = _world(st, facts, liar)
         for m in hours:
             for k in range(st.n):
+                if among is not None and (k, m, liar) not in among:
+                    continue
                 rules_ = candidate(k, m, st)
                 if rules_ is not None and satisfiable(cons + rules_, st):
                     out.add((k, m, liar))
@@ -639,6 +683,15 @@ def check_blueprint(bp: Blueprint, elements: list[str], difficulty: str) -> list
         if source not in [at(k, h) for h in range(m)]:
             problems.append(f"The killer must be in the {case.weapon_source} at some hour before {case.hours[m]}, to get the {case.weapon}.")
         st = setup(bp, difficulty)
+        if not level["murder_clues"] and not problems:  # only where everyone was can tell the hours apart
+            for s2, h2 in product(range(len(names)), range(1, HOURS)):
+                if (s2, h2) != (k, m) and at(s2, h2) == crime and [at(t, h2) for t in range(len(names))].count(crime) == 1 \
+                        and source in [at(s2, t) for t in range(h2)]:  # fmt: skip
+                    problems.append(
+                        f"{names[s2]} was alone in the {case.crime_room} at {case.hours[h2]}, after being in the "
+                        f"{case.weapon_source}: the murder could just as well have happened then, and on {difficulty} no "
+                        f"clue can say when it happened. Change the timeline so only {names[k]} at {case.hours[m]} fits."
+                    )
         for s in range(len(names)):
             for h in range(HOURS - 1):
                 a, b = at(s, h), at(s, h + 1)
@@ -802,6 +855,18 @@ def check_style(bp: Blueprint, clues: list[Clue], difficulty: str) -> list[str]:
 
 
 def verify(bp: Blueprint, clues: list[Clue], difficulty: str) -> dict:
+    """Check clues against the truth: see _verify. Clues too loose to settle quickly fail."""
+    try:
+        return _verify(bp, clues, difficulty)
+    except Tangled:
+        problem = (
+            "The checker couldn't settle these clues quickly: they leave too many loose possibilities. Use more "
+            "clues that pin people down (stayed, moved, never_at, together) and fewer alone, empty and at_either."
+        )
+        return {"valid": False, "problems": [problem], "still_possible": [], "redundant_clues": [], "herrings": []}
+
+
+def _verify(bp: Blueprint, clues: list[Clue], difficulty: str) -> dict:
     """Check clues against the truth. The verdict, and feedback a model can act on.
 
     valid: every clue is well formed and true (the liar's false), the number and style of clues fit
@@ -873,8 +938,11 @@ def trim(bp: Blueprint, clues: list[Clue], difficulty: str, keep: set[int] = fro
     truth = (k, m, liar_index(bp, difficulty))
     lo = LEVELS[difficulty]["clues"][0]
     bad, facts, numbers = check_clues(bp, clues, difficulty)
-    if bad or not pins(st, facts, truth):
-        return clues  # only trim a case that's already decided
+    try:
+        if bad or not pins(st, facts, truth):
+            return clues  # only trim a case that's already decided
+    except Tangled:
+        return clues
     liar_name = bp.truth.liar.strip()
     out = list(zip(clues, facts))
     for j in range(len(out) - 1, -1, -1):  # from the last clue back: the writer's first clues are its core
@@ -882,8 +950,11 @@ def trim(bp: Blueprint, clues: list[Clue], difficulty: str, keep: set[int] = fro
         if len(out) <= lo or clue.herring or (liar_name and norm(clue.speaker) == norm(liar_name)) or (j + 1) in keep:
             continue
         rest = out[:j] + out[j + 1 :]
-        if pins(st, [f for _, f in rest], truth):
-            out = rest
+        try:
+            if pins(st, [f for _, f in rest], truth):
+                out = rest
+        except Tangled:  # too loose without it to tell quickly: keep it
+            pass
     if LEVELS[difficulty]["liar"] and check_style(bp, [c for c, _ in out], difficulty):
         return clues  # trimming cost the hard case its spread of speakers: keep it whole
     return [c for c, _ in out]
@@ -916,7 +987,15 @@ def complete(bp: Blueprint, clues: list[Clue], difficulty: str) -> tuple[list[Cl
         add(Clue(kind="at", speaker=names[liar], suspect=names[liar], place=places[wrong], hour=hours[h],
                  text=f"{names[liar]} insists they spent {hours[h]} in {the(places[wrong])}."))  # fmt: skip
     while True:
-        wrong = sorted(answers(st, facts) - {truth}, key=lambda a: (a[2] != liar, a[1] != m, a))
+        try:
+            wrong = sorted(answers(st, facts) - {truth}, key=lambda a: (a[2] != liar, a[1] != m, a))
+        except Tangled:  # too loose to settle quickly: say where someone was, then look again
+            pinned = {_var(i["suspect"], i["hour"]) for kind, i, sp in facts if kind == "at" and sp < 0}
+            v = next(v for v in range(st.n * HOURS) if v not in pinned and v != _var(k, m))
+            t, hh = divmod(v, HOURS)
+            add(Clue(kind="at", suspect=names[t], place=places[values[v]], hour=hours[hh],
+                     text=f"A servant swears {names[t]} was in {the(places[values[v]])} at {hours[hh]}."))  # fmt: skip
+            continue
         if not wrong:
             break
         s, h, who = wrong[0]
@@ -940,6 +1019,185 @@ def complete(bp: Blueprint, clues: list[Clue], difficulty: str) -> tuple[list[Cl
 
 def source_unvisited(values: list[int], s: int, st: Setup) -> bool:
     return st.source not in [values[_var(s, t)] for t in range(HOURS)]
+
+
+# --- The plan (hard): code picks the facts, the Clue Writer only words them ---
+#
+# On hard, writing clues means solving a 5x5 logic puzzle with a liar, and the writer often runs out
+# of time. The solver can do that part in a few seconds: it picks red herrings, the liar's lies,
+# other suspects' true statements, then evidence until exactly one answer is left, favoring facts
+# that make guests think (who moved, who was together, who never went where) over plain sightings.
+
+# How much plan() likes each kind of evidence: higher means more often picked
+INTERESTING = {
+    "moved": 3, "stayed": 3, "together": 3, "never_at": 3, "apart": 2, "visited": 2, "empty": 2,
+    "alone": 2, "not_at": 1, "at_either": 1, "at": 0.5,
+}  # fmt: skip
+SAMPLE = 12  # evidence facts tried at each step of the plan
+
+
+def every_fact(st: Setup) -> list[tuple[str, dict]]:
+    """Every timeline fact the case could state, true or false, as (kind, indexes)."""
+    out: list[tuple[str, dict]] = []
+    hours = range(HOURS)
+    for s in range(st.n):
+        for h in hours:
+            for q in range(st.p):
+                out += [("at", {"suspect": s, "place": q, "hour": h}), ("not_at", {"suspect": s, "place": q, "hour": h})]
+                out += [("at_either", {"suspect": s, "place": q, "place2": q2, "hour": h}) for q2 in range(q + 1, st.p)]
+            out.append(("alone", {"suspect": s, "hour": h}))
+            for t in range(s + 1, st.n):
+                out += [("together", {"suspect": s, "suspect2": t, "hour": h}), ("apart", {"suspect": s, "suspect2": t, "hour": h})]
+        for h, h2 in combinations(hours, 2):
+            out += [("stayed", {"suspect": s, "hour": h, "hour2": h2}), ("moved", {"suspect": s, "hour": h, "hour2": h2})]
+        for q in range(st.p):
+            out += [("visited", {"suspect": s, "place": q}), ("never_at", {"suspect": s, "place": q})]
+    out += [("empty", {"place": q, "hour": h}) for q in range(st.p) for h in hours]
+    return out
+
+
+def plain(case: Case, kind: str, i: dict, speaker: int = -1) -> str:
+    """A fact in plain words: the clue's text until the Clue Writer words it, and if it can't."""
+    names, places, hours = [s.name for s in case.suspects], case.places, case.hours
+    S, S2 = names[i["suspect"]] if "suspect" in i else "", names[i["suspect2"]] if "suspect2" in i else ""
+    P, P2 = the(places[i["place"]]) if "place" in i else "", the(places[i["place2"]]) if "place2" in i else ""
+    H, H2 = hours[i["hour"]] if "hour" in i else "", hours[i["hour2"]] if "hour2" in i else ""
+    text = {
+        "at": f"{S} was in {P} at {H}.",
+        "not_at": f"{S} was not in {P} at {H}.",
+        "at_either": f"At {H}, {S} was either in {P} or in {P2}.",
+        "together": f"{S} and {S2} were in the same room at {H}.",
+        "apart": f"{S} and {S2} were in different rooms at {H}.",
+        "alone": f"At {H}, no one else was in the room with {S}.",
+        "empty": f"No one was in {P} at {H}.",
+        "stayed": f"{S} was in the same room at {H} and at {H2}.",
+        "moved": f"{S} was in a different room at {H2} than at {H}.",
+        "visited": f"{S} was in {P} at some point in the evening.",
+        "never_at": f"{S} never set foot in {P} all evening.",
+        "murder_not_at": f"The coroner rules out {H} as the time of death.",
+        "murder_before": f"The coroner says the murder happened before {H}.",
+        "murder_after": f"The coroner says the murder happened after {H}.",
+    }[kind]
+    if speaker < 0:
+        return text
+    return f"{names[speaker]} insists: {text[0].lower() + text[1:] if text.startswith(('At ', 'No ')) else text}"
+
+
+def fact_text(case: Case, clue: Clue) -> str:
+    """A clue's fact in plain words, without who says it."""
+    idx, _ = resolve(case, clue, clue.kind, strict=False)
+    return plain(case, clue.kind, idx)
+
+
+def as_clue(case: Case, kind: str, i: dict, speaker: int = -1, herring: bool = False) -> Clue:
+    lookup = _lookup(case)
+    fields = {f: lookup[f][v] for f, v in i.items()}
+    sp = case.suspects[speaker].name if speaker >= 0 else ""
+    return Clue(kind=kind, speaker=sp, herring=herring, text=plain(case, kind, i, speaker), **fields)
+
+
+def plan(bp: Blueprint, difficulty: str, seed: int | None = None, tries: int = 8, seconds: float = 30) -> list[Clue] | None:
+    """Clues that pass verify(), with plain text, picked by code. None if no try works out in the
+    time (the case's truth may not allow it: too few red herrings, say)."""
+    rng = random.Random(seed)
+    deadline = time.monotonic() + seconds
+    for _ in range(tries):
+        if time.monotonic() > deadline:
+            return None
+        clues = _plan_once(bp, difficulty, rng, deadline)
+        if clues and verify(bp, clues, difficulty)["valid"]:
+            return clues
+    return None
+
+
+def _weighted(rng: random.Random, items: list, weight, k: int) -> list:
+    """k items without repeats, each picked with chance proportional to weight(item)."""
+    items, out = list(items), []
+    while items and len(out) < k:
+        pick = rng.choices(range(len(items)), [weight(x) for x in items])[0]
+        out.append(items.pop(pick))
+    return out
+
+
+def _plan_once(bp: Blueprint, difficulty: str, rng: random.Random, deadline: float = float("inf")) -> list[Clue] | None:
+    case, level = bp.case, LEVELS[difficulty]
+    st = setup(bp, difficulty)
+    values, m, k = world(bp)
+    liar = liar_index(bp, difficulty)
+    truth = (k, m, liar)
+    every = every_fact(st)
+    true_ = [f for f in every if is_true(f[0], f[1], values, m)]
+    giveaway = lambda f: f[0] in ("at", "alone") and f[1]["suspect"] == k and f[1]["hour"] == m  # noqa: E731
+    w = lambda f: INTERESTING[f[0]]  # noqa: E731
+    chosen: list[tuple[str, dict, int, bool]] = []  # (kind, indexes, speaker, herring)
+
+    # 1. Red herrings: an innocent suspect in the crime room or the weapon source
+    pool = [f for f in true_ if f[0] in ("at", "visited") and f[1]["suspect"] != k and implicates(*f, st.crime, st.source)]
+    rng.shuffle(pool)
+    pool.sort(key=lambda f: f[0] != "visited")  # "was there at some point" reads better than an exact hour
+    picked: list = []
+    for f in pool:  # different suspects first
+        if len(picked) < level["herrings"] and all(f[1]["suspect"] != g[1]["suspect"] for g in picked):
+            picked.append(f)
+    picked += [f for f in pool if f not in picked][: level["herrings"] - len(picked)]
+    if len(picked) < level["herrings"]:
+        return None
+    chosen += [(kind, i, -1, True) for kind, i in picked]
+
+    # 2. Statements: the liar's lies about themselves, and true statements from others
+    if liar >= 0:
+        own = lambda f, s: f[1].get("suspect") == s and f[0] not in ("not_at", "at_either", "empty")  # noqa: E731
+        lies = [f for f in every if own(f, liar) and not is_true(f[0], f[1], values, m)]
+        chosen += [(kind, i, liar, False) for kind, i in _weighted(rng, lies, w, LIAR_STATEMENTS)]
+        others = rng.sample([s for s in range(st.n) if s != liar], SPEAKERS - 1)
+        for s in others:
+            says = [f for f in true_ if own(f, s) and not giveaway(f) and f[0] != "at"]
+            chosen += [(kind, i, s, False) for kind, i in _weighted(rng, says, w, 1)]
+
+    # 3. Evidence, until exactly one (killer, hour, liar) is left
+    taken = {(kind, tuple(sorted(i.items()))) for kind, i, _, _ in chosen}
+    evidence = [f for f in true_ if not giveaway(f) and (f[0], tuple(sorted(f[1].items()))) not in taken]
+    facts: Checked = [(kind, i, sp) for kind, i, sp, _ in chosen]
+    hi = level["clues"][1]
+    try:
+        found = answers(st, facts)
+    except Tangled:
+        return None
+    misses = 0
+    while found != {truth}:
+        if len(facts) >= hi or misses > 3 or time.monotonic() > deadline:
+            return None
+        direct = sum(1 for kind, _, sp, herring in chosen if kind == "at" and sp < 0 and not herring)
+        open_ = [f for f in evidence if f[0] != "at" or direct < level["max_at"]]
+        scored = []
+        sample = _weighted(rng, open_, w, SAMPLE)
+        rest = [f for f in open_ if f not in sample]
+        rng.shuffle(rest)
+        for j, f in enumerate(sample + rest):  # the sample first; only if it has nothing useful, the rest
+            if j >= len(sample) and len(scored) >= 3:
+                break
+            try:
+                after = answers(st, facts + [(f[0], f[1], -1)], among=found)
+            except Tangled:  # this fact leaves the search too loose: try others
+                continue
+            if len(after) < len(found):
+                scored.append((len(found) - len(after), f, after))
+        if not scored:
+            misses += 1
+            continue
+        # Not always the strongest fact (strong facts make short proofs, and hard wants long chains),
+        # but never a weak one: the case must fit in the level's clues
+        scored.sort(key=lambda x: -x[0])
+        _, f, found = rng.choice([x for x in scored[:3] if x[0] * 2 >= scored[0][0]])
+        evidence.remove(f)
+        chosen.append((f[0], f[1], -1, False))
+        facts.append((f[0], f[1], -1))
+
+    clues = [as_clue(case, kind, i, sp, herring) for kind, i, sp, herring in chosen]
+    speakers = {n for n, c in enumerate(clues, 1) if c.speaker}
+    clues = trim(bp, clues, difficulty, keep=speakers)
+    rng.shuffle(clues)
+    return clues
 
 
 # --- The Clue Reader's view ---
@@ -1036,7 +1294,6 @@ def sample_hard() -> Blueprint:
 
 if __name__ == "__main__":
     # Self-check: uv run mystery.py
-    import time
 
     start = time.time()
     bp = sample_blueprint()
@@ -1134,6 +1391,17 @@ if __name__ == "__main__":
     assert answers(st, check_clues(hb, fixed, "hard")[1]) == {(4, 2, 2)}, fixed
     fixed, added = complete(hb, exposed, "hard")  # two possible liars: the net exposes the real one
     assert answers(st, check_clues(hb, fixed, "hard")[1]) == {(4, 2, 2)}, fixed
+
+    # The plan (hard): code picks facts that pass every check, and their plain wording reads right
+    planned = plan(hb, "hard", seed=1)
+    assert planned and verify(hb, planned, "hard")["valid"], planned
+    assert sum(1 for c in planned if norm(c.speaker) == "cy lin") >= LIAR_STATEMENTS and sum(c.herring for c in planned) >= 2
+    assert all(c.text == plain(hb.case, c.kind, resolve(hb.case, c, c.kind)[0], resolve_speaker(hb.case, c, c.kind)[0]) for c in planned)
+
+    # A timeline that fits a second answer can't be solved without murder-time clues
+    twice = hb.model_copy(deep=True)
+    twice.truth.timeline[3].places = ["Music Room", "Hall", "Hall", "Study"]  # Dee: weapon, then alone in the Study at midnight
+    assert any("could just as well have happened then" in p for p in check_blueprint(twice, [], "hard")), check_blueprint(twice, [], "hard")
 
     # The reader: same facts match (symmetric pairs in either order), a different reading doesn't
     same = Reading(facts=[ReadFact(**c.model_dump(exclude={"text", "herring"})) for c in hard])
