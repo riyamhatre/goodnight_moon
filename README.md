@@ -66,9 +66,3 @@ Every run writes one JSON line to the logs (`log_run` in `app.py`). It records:
 - whether the Gut Check flagged the killer as too obvious
 - the difficulty asked for vs. measured
 - the tokens used and what it cost
-
-Prices are Vertex AI's standard global prices as of December 2026. If they change, you can override them with `PRICE_GEMINI_3_5_FLASH_IN` and similar variables.
-
-Two notes:
-- The "Inspecting reasoning tokens" row now only claims the token counts, because Gemini's reasoning summaries never come through. Check the Reasoning column on a real run before you submit. If it shows 0 everywhere, drop the row.
-- Once you've deployed, replace "one to three minutes" with real times from the live site.
