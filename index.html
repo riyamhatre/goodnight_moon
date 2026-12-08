@@ -1718,7 +1718,6 @@
                     <div class="actions">
                         <button class="ghost" id="reveal" type="button" aria-expanded="false">Reveal the killer (spoiler)</button>
                     </div>
-                    <div class="actions" id="rv-badge"></div>
                 </div>
                 <div class="card" id="invite">
                     <h2>Summon your guests</h2>
@@ -2151,7 +2150,6 @@
 
                 const unsolved = s.measured === "unsolved";
                 const dTitle = el("h2", "How the AI detectives did");
-                dTitle.append(el("span", `asked: ${s.difficulty} · measured: ${s.measured}`, unsolved ? "badge bad" : "badge"));
                 const ds = el("div");
                 ds.append(
                     ...(unsolved ? [el("p", "No detective solved it. The logic is proven sound, but the clues may be hard to read.", "wrong")] : []),
@@ -2285,7 +2283,6 @@
                 const c = current;
                 $("rv-title").textContent = c.title;
                 $("answer-big").replaceChildren("The killer: ", el("span", s.killer, "killer"), `, in ${the(c.crime_room)}, at ${s.murder_hour}.`);
-                $("rv-badge").replaceChildren(el("span", `asked: ${s.difficulty} · measured: ${s.measured}`, s.measured === "unsolved" ? "badge bad" : "badge"));
                 $("rv-case").replaceChildren(...caseFile(c, { host: true, auto: s.auto_clues, planned: s.planned }));
                 $("rv-truth").replaceChildren(...truth(s, c, { host: true }));
                 showSpoilers(false); // every new case starts with the killer hidden
