@@ -29,8 +29,6 @@ Each run has a 240-second budget (`BUDGET` in `app.py`), so a case is ready in u
 
 ## Tasks for the grader
 
-Written for: the graders following your README step by step.
-
 A case takes about one to three minutes to write. The app always stops before four.
 
 1. **Write and approve a case as the host.** Click **Continue if you dare**. Leave the setting and the must-include list as they are, pick **Medium**, and click **Write the case**.
