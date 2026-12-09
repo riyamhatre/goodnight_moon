@@ -1,5 +1,7 @@
 # Goodnight Moon
 
+** recording of the presentation is called goodnight, moon.mp4. and it is in the repo!
+
 A murder mystery maker for party hosts. Every case is proven solvable before your friends see it.
 
 You pick a setting, a difficulty, and up to five things the case has to include, like "sirius black, harry potter, horcrux, the golden snitch" From there, a team of AI agents builds a murder mystery for your party, and plain Python code checks their work at every step.
