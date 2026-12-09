@@ -1,6 +1,6 @@
 # Goodnight Moon
 
-** recording of the presentation is called goodnight, moon.mp4. and it is in the repo!
+** recording of the presentation: https://drive.google.com/file/d/18vGTOwUbMpWSNMZ49USxM2XivDmbUGnG/view
 
 A murder mystery maker for party hosts. Every case is proven solvable before your friends see it.
 
